@@ -338,6 +338,10 @@
     }
   },
   "added_modules": {
+    "src/priorlens/easy.py": "Curated public workflow: delegates risk, Wasserstein and conjugate curvature to retained kernels; fixed-design logistic local curvature.",
+    "src/priorlens/presets.py": "Public family labels, built-in priors and inclusive location grid.",
+    "src/priorlens/deletion.py": "Paper two-arm subsample deletion; role-independent fits, symmetric ties and exact scalar conjugate fast path. Legacy selector unchanged.",
+    "src/priorlens/stan_rows.py": "Row-subset Stan coverage adapter using the existing BridgeStan importance inference kernel.",
     "src/priorlens/stan_posterior.py": "Standalone Stan/JSON/YAML posterior workflow with CmdStan NUTS and BridgeStan IS; retained EPSS numerical kernels unchanged",
     "src/prioreffect_v2/lin_runner.py": "Common-task Lin adapter: shared targets, cached anchors/results, unchanged lin.py numerical kernels"
   }

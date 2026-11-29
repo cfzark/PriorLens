@@ -1,0 +1,11 @@
+data: data.json
+stan: ../../custom_2d/model.stan
+row_fields: [y, x]
+target: 'beta[2]'
+interest: {prior_loc: [0, 1], prior_sd: [2, 1]}
+baseline: {prior_loc: [0, 0], prior_sd: [5, 5]}
+field: prior_loc.1
+location: 1
+method: coverage
+candidates: [0, 1]
+reps: 3

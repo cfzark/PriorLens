@@ -1,249 +1,130 @@
-# PriorLens
+![PriorLens — Quantify Bayesian prior impact.](docs/assets/priorlens-readme.svg)
 
-PriorLens measures prior impact through scalar and bivariate posterior targets.
-It combines Stan models, posterior computation, pseudo-data sampling and EPSS
-methods in a configurable Python workflow. Start with a model written once in
-Stan, JSON observations and a YAML configuration.
+**How many observations does this prior represent for my data?** Give PriorLens
+your observations, choose a matching method and tell it where to center the
+prior. You get one EPSS estimate per prior setting. From this source directory
+install with `python -m pip install .` (Python 3.10+). None of the six built-ins
+needs a Stan compiler.
 
-## Install
-
-Python 3.10 or newer. Run the EPSS workflows on Linux (including WSL on
-Windows); task execution and built-in Stan compilation use POSIX file locks
-and do not support native Windows. From the repository directory:
+### Gaussian mean in one line
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install .
-priorlens --help
+priorlens epss examples/easy/gaussian.json --model normal_known --method coverage --location -2 2
 ```
 
-For development, use `pip install -e .`. For Stan/NUTS:
+The JSON contains just `{"y":[-1.1,-0.7,-0.2,0,0.3,0.5,0.8,1.2]}`. This
+compares a normal prior of variance 0.2 with a flat baseline for a mean with
+known observation variance 1. A range includes both endpoints: by default it has
+**100 intervals (101 locations)**. Add `--step 0.5` for nine locations, or use
+`--location 0` for **one prior pair**. A step that does not divide the range
+produces a shorter last interval.
+
+### Logistic slope: design or observed outcomes?
+
+```python
+from priorlens import epss
+
+table = epss("examples/lupus/data.json", model="lupus_logistic",
+             method="curvature", location=(3, 11), step=8)
+print(table[["location", "epss"]])   # about 6.88 and 90.24 patients
+```
+
+This compares local slope curvature at the prior center, using the 55 fixed
+predictor values, **not** observed outcomes. To match slope posteriors instead,
+use `method="coverage", location=3, reps=5, candidates=[0,1,2]` for a quick
+example. The supplied predictor is already standardized. For new logistic data,
+pass the predictor on the scale of your slope prior; do not standardize it
+again on each subset.
+
+### A model outside the six presets
+
+[This Stan model](examples/custom_2d/model.stan) is a **two-coefficient Gaussian
+regression**, not the built-in Gaussian mean or logistic model. We compare
+priors on its slope with six observations, one prior location, three paths and
+two candidates. Choose either command:
 
 ```bash
-python -m pip install '.[stan]'
-python -c "import cmdstanpy; cmdstanpy.install_cmdstan()"
+# Fast portable demo: the supplied Python adapter evaluates the same density by IS.
+priorlens epss --config examples/easy/regression/portable.yaml
+# Execute the actual Stan density; requires the bridge extra and configured BridgeStan.
+priorlens epss --config examples/easy/regression/stan.yaml
 ```
 
-The default tutorials use conjugate calculations, quadrature and importance
-sampling. See [installation](docs/installation.md) for batch execution.
+The [Stan YAML](examples/easy/regression/stan.yaml) names the two priors, the
+slope, the prior field to vary, and which arrays must be subset together. Stan
+parameter indices are one-based (`beta[2]`); JSON prior array indices are
+zero-based (`prior_loc.1`). The known `sigma` stays fixed; `N` is the retained
+row count. This route compiles the standalone Stan file once per call, then
+uses checked importance sampling. First-time compilation can dominate this
+example. See [toolchain setup](docs/stan_posterior.md). The portable demo
+evaluates a supplied adapter, **not** the Stan compiler.
 
-## First example: Lupus posterior through the general channel
+### Pick a method, not a variant
 
-The example fits the 55-patient Lupus logistic model through Stan, without a
-Python model adapter or the specialized Lupus posterior engine:
+| Key | Paper name | Rule |
+|---|---|---|
+| `coverage` (default) | Coverage-based matching | Two-arm deletion without replacement; same retained subset, central 95% regions, uncapped reciprocal-coverage loss. Select on each path, then average. |
+| `wasserstein` | Wasserstein-based matching | Jones: both arms retain the observations. One target-posterior parameter per path; fresh conditional data for every size and arm. Select per path and average. Joint targets use sliced Wasserstein distance. |
+| `moment` | Moment-based matching | Reimherr-style bootstrap and posterior MSE about the baseline posterior mean. Aggregate risks before selecting (mean, or median for lupus). |
+| `curvature` | Pre-data curvature matching | Morita-style local information relative to a diffuse version of the target prior; the posterior-matching baseline and observed responses do not enter the comparison. |
 
-```text
-examples/lupus_stan/
-├── model.stan       # Likelihood and prior
-├── data.json        # N, processed x and binary y
-└── posterior.yaml   # Prior pair, location grid, targets and backend
-```
+The only method variant is `moment_style="wiesenfarth"`: generate observations
+at the baseline posterior-mean plug-in, compare squared errors of posterior
+means and vary the target-side sample size. Clarke and Lin KL are not options
+in this interface. Historical experiments remain in the [legacy guide](LEGACY.md).
 
-The likelihood is `y[i] ~ Bernoulli(logistic(beta0 + beta1*x[i]))`. The two
-coefficients have independent Student-t priors. Both intercept priors use
-df=7, location=0 and scale=10. The baseline slope uses location=0 and scale=1000;
-the informative slope uses scale=2.5 and locations 1, 3 and 5.
+### Built-in models
 
-### 1. Write the model: model.stan
+| Model | JSON fields | Default target; prior quantity varied |
+|---|---|---|
+| `normal_known` | y | Mean; normal prior mean (known SD 1; change with `model_options={"sigma":2}`) |
+| `beta_binomial` | y | Success probability; beta mean at fixed concentration (Beta(3,3) vs uniform; one trial per row unless `trials` is set in model_options) |
+| `poisson_gamma` | y | Rate; gamma mean at fixed rate (shape 4, rate 2 vs flat) |
+| `nig` | y | Mean; Midge prior location (conditional mean variance equals observation variance, IG(0.5,0.005) vs reference baseline) |
+| `eight_schools` | y, s | Log heterogeneity, log(tau/10); half-t4 **scale** vs baseline scale 25, not a location shift |
+| `lupus_logistic` | y, x | Slope; t7 slope location (scale 2.5 vs baseline scale 1000) |
 
-```stan
-data {
-  int<lower=1> N;
-  vector[N] x;
-  array[N] int<lower=0, upper=1> y;
-  vector[2] prior_loc;
-  vector<lower=0>[2] prior_scale;
-  real<lower=0> prior_df;
-}
-parameters {
-  real beta0;
-  real beta1;
-}
-model {
-  beta0 ~ student_t(prior_df, prior_loc[1], prior_scale[1]);
-  beta1 ~ student_t(prior_df, prior_loc[2], prior_scale[2]);
-  y ~ bernoulli_logit(beta0 + beta1 * x);
-}
-```
+Use `interest` and `baseline` to supply explicit [prior parameters](docs/models.md).
+All six support the observed-data matching families when the required posteriors
+and moments exist. Curvature is registered for the three scalar conjugates and
+logistic coefficients; NIG requires a joint target and finite variance for the
+variance parameter (not the Midge default). No pre-data curvature rule is
+assumed for Eight Schools or arbitrary Stan. A Stan-only model supports
+observed-row coverage. For predictive or moment matching, provide a trusted
+[model adapter](docs/general_tutorial.md): a posterior density alone does not
+say how to simulate a new patient or school or certify its target moments.
 
-Prior hyperparameters are Stan data inputs, so the same compiled model serves
-the baseline and every informative prior location. Parameter names come from
-Stan's compiled metadata, rather than a model-name lookup.
-
-### 2. Supply observations: data.json
-
-The [complete JSON](examples/lupus_stan/data.json) contains N=55, all 55
-processed x values and all 55 binary outcomes. Each patient is one row. For
-example, this valid three-row JSON illustrates the file structure:
-
-```json
-{
-  "N": 3,
-  "x": [-0.331987285356289, 0.32013059659356446, 0.972248478543418],
-  "y": [0, 1, 1]
-}
-```
-
-The shipped example uses the full dataset. Covariates have already been
-processed; neither Stan nor the runner re-estimates that transformation.
-
-### 3. Choose priors and targets: posterior.yaml
+### Configure once, run once
 
 ```yaml
-schema_version: 1
-workflow: posterior
-seed: 20260312
-model: {stan: model.stan}
-data: data.json
-
-priors:
-  baseline: {prior_loc: [0, 0], prior_scale: [10, 1000], prior_df: 7}
-  interest: {prior_loc: [0, 3], prior_scale: [10, 2.5], prior_df: 7}
-prior_grid:
-  - {prior_id: slope_1, prior_loc: [0, 1]}
-  - {prior_id: slope_3, prior_loc: [0, 3]}
-  - {prior_id: slope_5, prior_loc: [0, 5]}
-
-targets:
-  - id: beta_joint
-    coordinates: [{variable: beta0}, {variable: beta1}]
-  - id: beta0
-    coordinates: [{variable: beta0}]
-  - id: beta1
-    coordinates: [{variable: beta1}]
-
-inference:
-  backend: general
-  chains: 4
-  parallel_chains: 1
-  warmup: 1000
-  sampling: 1000
-  adapt_delta: 0.95
-  stan_min_ess: 400
-  sobol_power: 15
-  is_min_ess: 500
+data: gaussian.json                 # paths relative to this YAML
+model: normal_known
+method: [coverage, moment]          # or one name
+location: [-2, 2]                   # omit to evaluate the supplied prior
+step: 0.5
+seed: 42
 ```
 
-Paths are relative to the YAML. Prior keys match the Stan data block exactly;
-each grid row replaces the named interest-prior fields. The baseline is fitted
-once, and each posterior is shared by all three targets. `general` uses NUTS;
-`importance` uses BridgeStan to evaluate the same Stan posterior kernel.
+Run `priorlens epss --config job.yaml --output my-run` or
+`epss(config="job.yaml", output="my-run")`. Explicit arguments override YAML.
+Python returns a DataFrame; CLI prints the same rows. A fresh output directory
+saves `epss.csv` and `settings.json` (priors, locations, candidates, target,
+seed and data checksum), or a failure record. Existing directories are never
+overwritten. Use a scalar parameter name for a marginal target or two names
+for a joint target. Coordinate units matter for joint distances.
 
-### 4. Run and read the posterior
+Defaults are 100 paths or risk replications and a size search based on the
+observed sample (curvature: 0–400). Override `reps` and `candidates` for a
+timing or precision study; for several methods you can give candidates keyed by
+method. Small examples are not precision-certified. For coverage deletion,
+positive EPSS means the target posterior matched best using fewer observed
+units. Inspect `mean_min_loss` too: zero signed EPSS does not imply good matching.
+For NIG moment matching the automatic search excludes sample sizes with
+undefined required moments. Its Reimherr bootstrap redraws inadmissible
+baseline samples; coverage deletion never redraws a troublesome subset to
+make the match look better. A failed empirical fit is not evidence that an
+arbitrary Stan posterior is improper.
 
-With CmdStan installed as above:
-
-```bash
-priorlens validate --spec examples/lupus_stan/posterior.yaml
-priorlens posterior --spec examples/lupus_stan/posterior.yaml --output results/lupus_posterior
-```
-
-For Stan-based IS with a mode/curvature mixture-t proposal:
-
-```bash
-python -m pip install '.[bridge]'
-priorlens posterior --spec examples/lupus_stan/posterior.yaml --backend importance --output results/lupus_posterior_is
-```
-
-The IS budget is 2^15 proposal points per posterior. BridgeStan compiles the
-Stan density, and the runner fits the proposal in unconstrained coordinates
-with the Jacobian included. See [the Stan-only tutorial](docs/stan_posterior.md)
-for proposal construction, parameter naming and output details.
-
-Outputs include `summary.csv` (means, SDs and marginal quantiles),
-`fit_*/posterior.npz` (natural-coordinate points and weights), target covariance
-matrices and backend diagnostics. This example computes posteriors only;
-method lists and M-grids belong to the EPSS workflows below.
-
-Python API:
-
-```python
-from priorlens import posterior
-
-posterior("examples/lupus_stan/posterior.yaml", "results/lupus_python")
-```
-
-## EPSS calculations
-
-```bash
-priorlens validate --spec examples/nig/all_methods.yaml
-priorlens run --spec examples/nig/all_methods.yaml --output results/nig
-```
-
-This runs Reimherr, Wiesenfarth, Jones, CP and both Lin variants through the
-same task runner. The YAML specifies data, priors, targets, candidate grids
-and computational budgets. Quick examples use one prior location and small
-budgets; study configurations provide the larger experiment grids.
-
-To compute R/W mean and median from a shared risk bank:
-
-```bash
-priorlens risk-summary --spec examples/nig/quick.yaml --output results/nig_risk
-```
-
-Python API:
-
-```python
-from priorlens import validate, run
-
-tasks = validate("examples/nig/all_methods.yaml")
-result = run("examples/nig/all_methods.yaml", output="results/nig_python")
-```
-
-Combined Python demonstration:
-
-```bash
-python examples/run_demo.py nig --include-lin --output results/demo
-```
-
-## Three real-data tutorials
-
-| Case | Example | Posterior computation |
-|---|---|---|
-| Midge / NIG | examples/nig/ | Conjugate marginals and joint conditional sampling |
-| Eight Schools | examples/eight_schools/ | Collapsed quadrature and conditional Gaussian calculations |
-| Lupus | examples/lupus/ | GH for risk; IS18 for Jones/CP/Lin |
-
-```bash
-priorlens run --spec examples/eight_schools/all_methods.yaml --output results/schools
-priorlens risk-summary --spec examples/lupus/quick_risk.yaml --output results/lupus_rw
-priorlens run --spec examples/lupus/matching_with_lin.yaml --output results/lupus_matching
-```
-
-See [case settings](docs/cases.md) for data, priors, targets and study grids.
-
-## Plot saved results
-
-```bash
-python plotting/plot_realdata.py --output figures/realdata
-```
-
-The bundled tables produce three PDF/PNG pairs: NIG five targets, Schools four
-targets and Lupus three targets, each with five method columns. Plotting reads
-the saved results directly. Lupus simulation tables are also included in data/.
-
-## Documentation
-
-- [Model names and prior parameters](docs/models.md)
-- [Preset catalog and method support](docs/methods/index.md)
-- [Configuration: data, targets and grids](docs/configuration.md)
-- [General model tutorial](docs/general_tutorial.md)
-- [Stan-only posterior: YAML, Stan and JSON](docs/stan_posterior.md)
-- [Posterior computation](docs/posterior.md) and [pseudo-data sampling](docs/sampling.md)
-- [Jones](docs/methods/jones.md), [CP](docs/methods/cp.md), [Lin](docs/methods/lin.md)
-- [Reimherr / Wiesenfarth](docs/methods/risk.md), [Clarke](docs/methods/clarke.md), [Morita](docs/methods/morita.md)
-- [Method options](docs/options.md), [outputs and diagnostics](docs/diagnostics.md)
-- [Complexity](docs/complexity.md), [architecture](docs/architecture.md)
-- [Scientific description](description.md), [references](docs/references.md)
-
-## Development checks
-
-```bash
-python -m unittest discover -s tests
-python tools/check_release.py
-```
-
-The public API is in priorlens; numerical implementations are in prioreffect_v2
-and prioreffect. source_map.json records source provenance, and
-release_manifest.json records the shipped files.
+**Notebook:** [Three conjugate models, one EPSS interface](notebooks/conjugate_epss.ipynb).
+If needed, install the teaching extra with `python -m pip install '.[teaching]'`,
+then run `jupyter lab notebooks/conjugate_epss.ipynb` from this directory.

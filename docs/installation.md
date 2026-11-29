@@ -1,11 +1,5 @@
 # Installation and execution
 
-Use Linux, including WSL on Windows, for the complete workflow. The EPSS task
-runner and built-in Stan compilation depend on POSIX `fcntl` file locks;
-native Windows execution is not supported. Package installation or import
-alone does not establish that the workflows can run. CI checks Linux with
-Python 3.10 and 3.12.
-
 Create a virtual environment and install from the repository directory:
 
 ```bash

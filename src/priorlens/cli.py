@@ -10,8 +10,19 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] in {'plan', 'run-task', 'run-task-group', 'merge', 'calibrate-cp', 'validate-spec'}:
         from prioreffect_v2.cli import main as kernel_cli
         return kernel_cli()
-    p = argparse.ArgumentParser(description=__doc__)
-    sub = p.add_subparsers(dest='command', required=True)
+    p = argparse.ArgumentParser(description="Estimate the effective prior sample size for your data.",
+        epilog="Start with: priorlens epss --help. Advanced research commands are documented in LEGACY.md.")
+    sub = p.add_subparsers(dest='command', required=True, metavar="COMMAND")
+    easy = sub.add_parser("epss", help="Compare priors on one observed dataset")
+    easy.add_argument("data", nargs="?")
+    for key in ("config","model","target","output"):
+        easy.add_argument("--"+key)
+    from .presets import METHODS
+    easy.add_argument("--method", choices=list(METHODS), help="Default: coverage")
+    easy.add_argument("--location", type=float, nargs="+", metavar="NUMBER")
+    easy.add_argument("--step", type=float)
+    easy.add_argument("--reps", type=int)
+    easy.add_argument("--moment-style", choices=["reimherr","wiesenfarth"])
     for name in ('run', 'validate', 'lin', 'risk-summary', 'posterior'):
         c = sub.add_parser(name)
         c.add_argument('--spec', required=True)
@@ -21,7 +32,17 @@ def main():
             c.add_argument('--resume', action='store_true')
         if name == 'posterior':
             c.add_argument('--backend', choices=['importance', 'general'], help='Override the posterior backend')
+    if len(sys.argv)==1:
+        p.print_help()
+        return
     a = p.parse_args()
+    if a.command == "epss":
+        from .easy import epss
+        args = {k:v for k,v in vars(a).items() if k!="command" and v is not None}
+        if "data" not in args and "config" not in args:
+            p.error("epss requires data.json or --config")
+        print(epss(**args).to_string(index=False))
+        return
     if a.command == 'validate':
         import yaml
         from pathlib import Path

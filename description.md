@@ -4,9 +4,13 @@ PriorLens compares a baseline prior b and a prior of interest pi through
 Z=T(theta). Targets are scalar marginals and bivariate joint distributions.
 Marginalization integrates the remaining model parameters.
 
-The Stan-only posterior entry takes a Stan model, JSON observations and YAML
+The public `epss` entry offers four curated matching methods; see the
+[quick start](README.md). The following catalog also describes legacy research
+workflows, which are not alternative presets in that entry.
+
+The legacy Stan-only posterior entry takes a Stan model, JSON observations and YAML
 prior/target settings. It evaluates the baseline and informative prior grid
-through NUTS or Stan-based IS. The main README demonstrates this workflow with
+through NUTS or Stan-based IS. The [legacy guide](LEGACY.md) demonstrates this workflow with
 the Lupus logistic model. EPSS workflows additionally specify the following
 data-generation and matching components.
 

@@ -1,0 +1,12 @@
+data: data.json
+model: user_regression
+stan: ../../custom_2d/model.stan
+adapter: ../../custom_2d/adapter.py
+target: beta1
+field: loc.1
+interest: {family: normal, loc: [0, 1], sd: [2, 1]}
+baseline: {family: normal, loc: [0, 0], sd: [5, 5]}
+location: 1
+method: coverage
+candidates: [0, 1]
+reps: 3
