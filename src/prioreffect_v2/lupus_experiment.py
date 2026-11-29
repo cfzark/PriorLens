@@ -231,7 +231,7 @@ def matching_shard(spec, task, workspace=None):
                  if task['rep'] >= 0 else seed('jones_source_path','real',cell['grid_id'],b) >> 1)
             result = run_source_path(x=np.asarray(data['x']),y=np.asarray(data['y']),prior=prior,
                 baseline=base,info_full=info,base_full=full,targets=targets,m_grid=grid,seed=s,
-                projections=32,execution_engine='cpp',**spec['numerics'])
+                projections=32,execution_engine='numpy',**spec['numerics'])
             engine.audit(result['accuracy']); checks.append(result['path_checksum'])
             for t,r in result['selection'].items():
                 selected.append(dict(method='jones',target=t,path=b,signed_m=r['signed_m'],

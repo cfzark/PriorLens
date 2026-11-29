@@ -17,6 +17,7 @@ from scipy.optimize import minimize
 from scipy.signal import fftconvolve
 from scipy.special import expit, logsumexp, ndtr
 from scipy.stats import chi2, gaussian_kde, norm, qmc, t
+from . import lupus_batch
 
 
 BASE_SEED = 20260312
@@ -362,19 +363,6 @@ def posterior_mode_covariance(x_std, y, prior, start=None):
     return mode, covariance, bool(fit.success), str(fit.message)
 
 
-def _load_lupus_fast_backend():
-    """Import the optional compiled backend without making it a dependency."""
-    try:
-        from . import _lupus_fast
-    except ImportError:
-        return None
-    return _lupus_fast
-
-
-def lupus_fast_backend_available():
-    return _load_lupus_fast_backend() is not None
-
-
 def posterior_mode_covariance_counts(
     levels,
     totals,
@@ -385,22 +373,16 @@ def posterior_mode_covariance_counts(
 ):
     """Posterior mode/covariance using grouped sufficient statistics.
 
-    ``mode_engine='cpp'`` uses the optional batched Newton kernel.  A failed
-    Newton solve falls back to the SciPy reference optimizer, so enabling the
-    compiled backend cannot silently return a failed mode.
+    The NumPy Newton solver falls back to the SciPy reference optimizer
+    when it cannot resolve the mode.
     """
     levels, totals, cases = _validate_grouped_counts(levels, totals, cases)
     start = prior.loc.copy() if start is None else np.asarray(start, dtype=float)
     engine = str(mode_engine).lower()
-    if engine not in {"scipy", "cpp", "auto"}:
-        raise ValueError("mode_engine must be scipy, cpp, or auto.")
-    backend = _load_lupus_fast_backend() if engine in {"cpp", "auto"} else None
-    if engine == "cpp" and backend is None:
-        raise RuntimeError(
-            "The C++ lupus backend is not built. Run scripts/build_lupus_fast_backend.sh."
-        )
-    if backend is not None:
-        output = backend.batch_newton_modes(
+    if engine not in {"scipy", "numpy", "auto"}:
+        raise ValueError("mode_engine must be scipy, numpy, or auto.")
+    if engine == "numpy":
+        output = lupus_batch.batch_newton_modes(
             levels,
             totals.reshape(1, -1),
             cases.reshape(1, -1),
@@ -412,8 +394,7 @@ def posterior_mode_covariance_counts(
             1e-10,
         )
         mode = np.asarray(output["modes"][0], dtype=float)
-        cpp_ok = bool(output["converged"][0]) and np.all(np.isfinite(mode))
-        if cpp_ok:
+        if bool(output["converged"][0]) and np.all(np.isfinite(mode)):
             _, ll_hess = logistic_gradient_hessian_counts(
                 mode, levels, totals, cases
             )
@@ -425,7 +406,7 @@ def posterior_mode_covariance_counts(
                 mode,
                 covariance,
                 True,
-                f"cpp_newton:{int(output['iterations'][0])}",
+                f"numpy_newton:{int(output['iterations'][0])}",
             )
 
     def objective(beta):
@@ -447,8 +428,8 @@ def posterior_mode_covariance_counts(
     eigval = np.maximum(eigval, 1e-7)
     covariance = (eigvec / eigval) @ eigvec.T
     message = str(fit.message)
-    if backend is not None:
-        message = "cpp_newton_fallback:" + message
+    if engine == "numpy":
+        message = "numpy_newton_fallback:" + message
     return mode, covariance, bool(fit.success), message
 
 
@@ -976,12 +957,11 @@ def fit_logistic_posteriors_counts_batch(
     starts=None,
     summary_engine=LUPUS_SUMMARY_ENGINE,
 ):
-    """Fit a batch of grouped posteriors with one Python/C++ boundary.
+    """Fit a batch of grouped posteriors with NumPy.
 
     The adaptive GH decision remains posterior-specific. Batched q6 summaries
     use blocks of 32 (q6 alone for singletons); ``summary_engine="reference"``
-    retains the original diagnostic for regression checks. Only batched mode
-    finding and batched log-posterior evaluation are compiled; unresolved
+    retains the original diagnostic for regression checks. Unresolved
     modes or quadrature rules fall back to the same SciPy/Sobol reference
     paths used by the scalar count engine.
     """
@@ -993,11 +973,6 @@ def fit_logistic_posteriors_counts_batch(
     )
     if sobol_max_power < sobol_power:
         raise ValueError("sobol_max_power must be at least sobol_power.")
-    backend = _load_lupus_fast_backend()
-    if backend is None:
-        raise RuntimeError(
-            "The C++ lupus backend is not built. Run scripts/build_lupus_fast_backend.sh."
-        )
     levels = np.asarray(levels, dtype=float).reshape(-1)
     totals = np.asarray(totals, dtype=np.int64)
     cases = np.asarray(cases, dtype=np.int64)
@@ -1022,7 +997,7 @@ def fit_logistic_posteriors_counts_batch(
         starts = locations.copy()
     else:
         starts = np.asarray(starts, dtype=float).reshape(batch, 2)
-    mode_output = backend.batch_newton_modes(
+    mode_output = lupus_batch.batch_newton_modes(
         levels,
         totals,
         cases,
@@ -1084,7 +1059,7 @@ def fit_logistic_posteriors_counts_batch(
         points = modes[unresolved, None, :] + np.einsum(
             "nj,bkj->bnk", z, cholesky
         )
-        log_unnormalized = backend.batch_count_logposterior(
+        log_unnormalized = lupus_batch.batch_count_logposterior(
             points,
             levels,
             totals[unresolved],
@@ -1142,7 +1117,7 @@ def fit_logistic_posteriors_counts_batch(
                 )
                 if converged:
                     accuracy = {
-                        "engine": "gauss_hermite_counts_cpp_batch",
+                        "engine": "gauss_hermite_counts_numpy_batch",
                         "fallback_used": False,
                         "nodes_per_axis": int(nodes),
                         "n_points": int(points.shape[1]),
@@ -1153,7 +1128,7 @@ def fit_logistic_posteriors_counts_batch(
                         "max_weight": float(np.max(weights[local_index])),
                         "mode_converged": True,
                         "mode_message": (
-                            f"cpp_batch_newton:{int(iterations[global_index])}"
+                            f"numpy_batch_newton:{int(iterations[global_index])}"
                         ),
                     }
                     grouped = (
@@ -1212,7 +1187,7 @@ def fit_logistic_posteriors_counts_batch(
                 )
             )
         accuracy = {
-            "engine": "sobol_mixture_importance_counts_cpp_batch",
+            "engine": "sobol_mixture_importance_counts_numpy_batch",
             "fallback_used": True,
             "nodes_per_axis": 0,
             "n_points": int(len(points)),
@@ -1222,7 +1197,7 @@ def fit_logistic_posteriors_counts_batch(
             "importance_ess": effective_size,
             "max_weight": float(np.max(weights)),
             "mode_converged": True,
-            "mode_message": f"cpp_batch_newton:{int(iterations[index])}",
+            "mode_message": f"numpy_batch_newton:{int(iterations[index])}",
             "last_gh_nodes": int(tuple(gh_nodes)[-1]),
             "sobol_power_used": int(power_used),
         }

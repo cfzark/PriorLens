@@ -4,7 +4,8 @@
 your observations, choose a matching method and tell it where to center the
 prior. You get one EPSS estimate per prior setting. From this source directory
 install with `python -m pip install .` (Python 3.10+). None of the six built-ins
-needs a Stan compiler.
+needs a compiler when using standard NumPy/SciPy wheels. PriorLens ships no
+native extension; executing a user-supplied Stan model still requires Stan's toolchain.
 
 ### Gaussian mean in one line
 
@@ -18,6 +19,16 @@ known observation variance 1. A range includes both endpoints: by default it has
 **100 intervals (101 locations)**. Add `--step 0.5` for nine locations, or use
 `--location 0` for **one prior pair**. A step that does not divide the range
 produces a shorter last interval.
+
+To compare several methods on the same data and prior grid, list their keys
+after `--method`. Put the data filename before the list:
+
+```bash
+priorlens epss examples/easy/gaussian.json --model normal_known --method coverage moment wasserstein curvature --location 0
+```
+
+This returns one row per method at location 0. In Python, pass
+`method=["coverage", "moment"]`; in YAML, use `method: [coverage, moment]`.
 
 ### Logistic slope: design or observed outcomes?
 

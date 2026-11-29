@@ -24,15 +24,11 @@ cached under XDG_CACHE_HOME/priorlens, or the default user cache directory.
 Compilation uses a POSIX file lock. The package's Stan installation command
 above also applies to retained internal error messages mentioning the old name.
 
-## C++ acceleration
+## Built-in models
 
-```bash
-python -m pip install -e '.[fast]'
-python tools/build_lupus.py
-```
-
-This builds prioreffect._lupus_fast with C++17/OpenMP for the specialized Lupus
-engines. The default tutorials use the Python posterior providers.
+PriorLens implements its kernels in Python, including the grouped lupus
+calculation in NumPy/SciPy. No local extension build is required. The optional
+Stan workflows are separate: executing a Stan model still uses its own toolchain.
 
 ## Batch execution
 

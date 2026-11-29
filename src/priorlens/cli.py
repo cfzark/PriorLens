@@ -6,6 +6,26 @@ from .api import run, validate
 from prioreffect_v2.core import native
 
 
+def _method_args(argv, methods):
+    """Expand a space-separated list without consuming the positional JSON file."""
+    result = []
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        result.append(arg)
+        i += 1
+        if arg == "--":
+            result.extend(argv[i:])
+            break
+        if arg == "--method" and i < len(argv) and argv[i] in methods:
+            result.append(argv[i])
+            i += 1
+            while i < len(argv) and argv[i] in methods:
+                result.extend(("--method", argv[i]))
+                i += 1
+    return result
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] in {'plan', 'run-task', 'run-task-group', 'merge', 'calibrate-cp', 'validate-spec'}:
         from prioreffect_v2.cli import main as kernel_cli
@@ -18,7 +38,8 @@ def main():
     for key in ("config","model","target","output"):
         easy.add_argument("--"+key)
     from .presets import METHODS
-    easy.add_argument("--method", choices=list(METHODS), help="Default: coverage")
+    easy.add_argument("--method", choices=list(METHODS), action="append",
+                      help="One or more methods, in output order. Default: coverage")
     easy.add_argument("--location", type=float, nargs="+", metavar="NUMBER")
     easy.add_argument("--step", type=float)
     easy.add_argument("--reps", type=int)
@@ -35,7 +56,8 @@ def main():
     if len(sys.argv)==1:
         p.print_help()
         return
-    a = p.parse_args()
+    argv = sys.argv[1:]
+    a = p.parse_args(_method_args(argv,METHODS) if argv[0]=="epss" else argv)
     if a.command == "epss":
         from .easy import epss
         args = {k:v for k,v in vars(a).items() if k!="command" and v is not None}

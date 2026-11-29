@@ -87,8 +87,8 @@
     "src/prioreffect_v2/lupus_experiment.py": {
       "source": "v2/src/prioreffect_v2/lupus_experiment.py",
       "source_sha256": "daaf2a0fedc3d2902d38035ebb6ebfdfc9e17c0773df3822de432601b859a26a",
-      "release_sha256": "daaf2a0fedc3d2902d38035ebb6ebfdfc9e17c0773df3822de432601b859a26a",
-      "change": "none"
+      "release_sha256": "534762606a71639e6b88ce3399d1a20956e1daa48e2808ec0e29737dd576a2f4",
+      "change": "Use the Python/NumPy grouped logistic batch backend; no native extension."
     },
     "src/prioreffect_v2/methods.py": {
       "source": "v2/src/prioreffect_v2/methods.py",
@@ -243,14 +243,14 @@
     "src/prioreffect/lupus_jones_source_paths.py": {
       "source": "function/prioreffect/lupus_jones_source_paths.py",
       "source_sha256": "3ad31b92a1645e01fe9b8007eb0fe3830b33e1ab67b17b5bfe5b5ab34816896f",
-      "release_sha256": "3ad31b92a1645e01fe9b8007eb0fe3830b33e1ab67b17b5bfe5b5ab34816896f",
-      "change": "none"
+      "release_sha256": "cb7575982f66c878c915233d72d8e30dede69003ca5bc38c3284253f9d51b95b",
+      "change": "Use the Python/NumPy grouped logistic batch backend; no native extension."
     },
     "src/prioreffect/lupus_logistic.py": {
       "source": "function/prioreffect/lupus_logistic.py",
       "source_sha256": "291907a9dfb68765606b279ce0d21d977f89ae8434099a338c294096013d34bf",
-      "release_sha256": "291907a9dfb68765606b279ce0d21d977f89ae8434099a338c294096013d34bf",
-      "change": "none"
+      "release_sha256": "f08286e98c7dba6c4aa34d5a1d48aef173a0714c7f13ecff5dc25286b251fb93",
+      "change": "Use the Python/NumPy grouped logistic batch backend; no native extension."
     },
     "src/prioreffect/lupus_logistic_simulation.py": {
       "source": "function/prioreffect/lupus_logistic_simulation.py",
@@ -338,6 +338,7 @@
     }
   },
   "added_modules": {
+    "src/prioreffect/lupus_batch.py": "Python port of the grouped count likelihood, Student-t log posterior and damped Newton mode kernels.",
     "src/priorlens/easy.py": "Curated public workflow: delegates risk, Wasserstein and conjugate curvature to retained kernels; fixed-design logistic local curvature.",
     "src/priorlens/presets.py": "Public family labels, built-in priors and inclusive location grid.",
     "src/priorlens/deletion.py": "Paper two-arm subsample deletion; role-independent fits, symmetric ties and exact scalar conjugate fast path. Legacy selector unchanged.",

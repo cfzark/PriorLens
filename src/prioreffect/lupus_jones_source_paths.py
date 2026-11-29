@@ -79,7 +79,7 @@ def _fit_candidate_batch(
 ):
     if not len(totals):
         return []
-    if execution_engine == "cpp":
+    if execution_engine == "numpy":
         return fit_logistic_posteriors_counts_batch(
             levels,
             np.asarray(totals, dtype=np.int64),
@@ -93,7 +93,7 @@ def _fit_candidate_batch(
             starts=np.tile(full_posterior.mean, (len(totals), 1)),
         )
     if execution_engine != "counts":
-        raise ValueError("Logistic Jones source paths require counts or cpp.")
+        raise ValueError("Logistic Jones source paths require counts or numpy.")
     output = []
     start = full_posterior.mean
     for totals_r, cases_r, seed in zip(totals, cases, seeds):

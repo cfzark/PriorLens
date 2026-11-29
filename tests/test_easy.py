@@ -21,6 +21,20 @@ CUSTOM = ROOT/"examples/easy/regression"
 
 
 class EasyTests(unittest.TestCase):
+    def test_cli_multiple_methods(self):
+        from priorlens.cli import main
+        from io import StringIO
+        import contextlib
+        for flags in (['--method','coverage','moment'], ['--method','coverage','--method','moment']):
+            with tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp)/'run'
+                argv = ['priorlens','epss',*flags,str(DATA),'--model','normal_known',
+                        '--location','0','--reps','2','--output',str(out)]
+                with patch.object(sys,'argv',argv), contextlib.redirect_stdout(StringIO()):
+                    main()
+                self.assertEqual(json.loads((out/'settings.json').read_text())['methods'],['coverage','moment'])
+                self.assertEqual(len((out/'epss.csv').read_text().splitlines()),3)
+
     def test_grid(self):
         self.assertEqual(len(locations([-2,2])),101)
         self.assertEqual(locations([0,.3],.2),[0,.2,.3])
