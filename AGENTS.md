@@ -10,9 +10,7 @@ relevant method page before editing. Keep the package portable and standalone.
 - Keep region/sampler/risk variants explicit. Describe bivariate Jones as sliced W2.
 - Preserve every failed-path record and distinguish numerical failure from
   the CP unmatched outcome.
-- All method presets use the common runner. Lin targets are population
-  parameters in its registered built-ins. R/W run uses mean risk;
-  risk-summary reports paired mean/median reductions.
+- Keep the compact `epss` API separate from the advanced manifest runner. Lin uses KL only. Jones uses target-predictive augmentation; CP uses paired subsample deletion. The manifest R/W run reduces mean risk; the compact Lupus preset uses median risk.
 - Distinguish posterior computation from pseudo-data generation.
 - The Stan-only posterior command takes Stan/JSON/YAML; general is NUTS and
   importance is BridgeStan IS. Keep its schema distinct from the EPSS runner,

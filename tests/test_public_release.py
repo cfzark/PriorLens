@@ -9,9 +9,9 @@ import numpy as np
 import pandas as pd
 
 from priorlens import validate,run,TargetSpec
-from priorlens.workflows import run_risk_summary,run_lin
-from prioreffect_v2.experiments import load_spec,model_for
-from prioreffect_v2.inference import PosteriorProvider
+from priorlens.execution.workflows import run_risk_summary
+from priorlens.execution.experiments import load_spec,model_for
+from priorlens.inference.provider import PosteriorProvider
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -19,7 +19,6 @@ ROOT=Path(__file__).resolve().parents[1]
 class PublicReleaseTests(unittest.TestCase):
     def test_all_generic_examples_validate(self):
         for p in sorted((ROOT/'examples').glob('*/*.yaml')):
-            if p.name in {'lin.yaml','lin_study.yaml'}:continue
             import yaml
             if yaml.safe_load(p.read_text()).get('workflow') == 'posterior':
                 from priorlens import validate_posterior
@@ -41,13 +40,15 @@ class PublicReleaseTests(unittest.TestCase):
 
     def test_risk_reductions_before_argmin_and_reference_mean(self):
         with tempfile.TemporaryDirectory() as tmp:
-            spec=ROOT/'examples/nig/quick.yaml'
+            spec=ROOT/'tests/fixtures/risk_summary.yaml'
             base=Path(tmp);out=base/'paired';run_risk_summary(spec,out)
             rows=pd.read_csv(out/'results.csv');banks=json.loads((out/'raw_risks.json').read_text())
             for b in banks:
                 a=np.asarray(b['raw']);grid=np.asarray(b['grid'])
                 for label,reduce in [('mean',np.mean),('median',np.median)]:
-                    r=reduce(a,axis=1);expected=grid[np.argmin(abs(r[1:]-r[0]))]
+                    r=reduce(a,axis=1);loss=abs(r[1:]-r[0])
+                    tied=grid[loss==loss.min()]
+                    expected=tied[abs(tied)==min(abs(tied))].mean()
                     row=rows[(rows.method==b['identity']['method'])&(rows.target==b['identity']['target'])&(rows.aggregation==label)]
                     self.assertEqual(float(row.epss.iloc[0]),expected)
             result=run(spec,base/'generic');self.assertEqual(result['status'],'pass')
@@ -61,19 +62,12 @@ class PublicReleaseTests(unittest.TestCase):
                     self.assertEqual(float(row.epss.iloc[0]),value['epss']);matched+=1
             self.assertEqual(matched,10)
 
-    def test_lin_both_variants_and_fresh_directory(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            out=Path(tmp)/'lin';r=run_lin(ROOT/'examples/nig/lin.yaml',out)
-            self.assertEqual(r['completed_tasks'],10)
-            rows=pd.read_csv(out/'selected.csv');self.assertTrue(rows.epss.between(-1,1).all())
-            self.assertEqual(set(rows.method_id),{'lin_ppd','lin_plugin'})
-            with self.assertRaises(ValueError):run_lin(ROOT/'examples/nig/lin.yaml',out)
-
     def test_portable_source_and_table_hashes(self):
         for name,meta in json.loads((ROOT/'source_map.json').read_text())['files'].items():
             self.assertEqual(hashlib.sha256((ROOT/name).read_bytes()).hexdigest(),meta['release_sha256'])
-        for name,meta in json.loads((ROOT/'data/manifest.json').read_text())['tables'].items():
-            self.assertEqual(hashlib.sha256((ROOT/'data'/name).read_bytes()).hexdigest(),meta['sha256'])
+        for name, example in (("midge","nig"),("eight_schools","eight_schools"),("lupus","lupus")):
+            self.assertEqual(json.loads((ROOT/"data"/(name+".json")).read_text()),
+                             json.loads((ROOT/"examples"/example/"data.json").read_text()))
 
     def test_option_catalog_complete(self):
         spec=importlib.util.spec_from_file_location('release_check',ROOT/'tools/check_release.py')

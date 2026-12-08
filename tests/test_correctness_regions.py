@@ -10,16 +10,16 @@ from unittest.mock import patch
 import numpy as np
 from scipy import stats
 
-from prioreffect_v2.core import (Coordinate, TargetSpec, Measure, DefinitionError,
+from priorlens.core import (Coordinate, TargetSpec, Measure, DefinitionError,
     InadmissiblePosterior, NumericalFailure, digest, seed_for, seed_scope)
-from prioreffect_v2.models import BuiltinModel, SCHOOLS_Y, SCHOOLS_S, lupus_data
-from prioreffect_v2.inference import PosteriorProvider
-from prioreffect_v2.quadrature import WeightedPosterior
-from prioreffect_v2.paths import build_paths
-from prioreffect_v2.methods import clarke, resolve_method, run_method
-from prioreffect_v2.losses import Coverage, kl
-from prioreffect_v2.regions import central_region
-from prioreffect_v2.experiments import load_spec, resolved_tasks, prepare, run_task, merge
+from priorlens.models.builtin import BuiltinModel, SCHOOLS_Y, SCHOOLS_S, lupus_data
+from priorlens.inference.provider import PosteriorProvider
+from priorlens.inference.quadrature import WeightedPosterior
+from priorlens.matching.paths import build_paths
+from priorlens.methods.registry import clarke, resolve_method, run_method
+from priorlens.matching.losses import Coverage, kl
+from priorlens.matching.regions import central_region
+from priorlens.execution.experiments import load_spec, resolved_tasks, prepare, run_task, merge
 
 ROOT = Path(__file__).resolve().parents[1]
 NIG = {"family": "nig", "mu0": 0., "tau0_sq": .2, "kappa": 6., "eta": 5.}
@@ -112,10 +112,8 @@ class AuditFixes(unittest.TestCase):
         spec = load_spec(ROOT / "configs/nig_smoke.yaml")
         spec["methods"] = [{"preset": "cp_bootstrap_deletion_v2", "region": "central", "paths": 2}]
         spec["candidates"] = {"values": [0, 1], "meaning": "number_deleted", "unit": "observation"}
-        with self.assertRaisesRegex(DefinitionError, "invalid_path_policy"):
+        with self.assertRaisesRegex(DefinitionError, "Unknown method preset"):
             resolved_tasks(spec)
-        spec["methods"][0]["invalid_path_policy"] = "redraw_whole_path"
-        self.assertTrue(resolved_tasks(spec))
 
     def test_focal_mismatch_and_reordered_original_identity(self):
         model = BuiltinModel("eight_schools")
@@ -188,7 +186,7 @@ class AuditFixes(unittest.TestCase):
             with self.subTest(status=status), tempfile.TemporaryDirectory() as directory:
                 spec["output_root"] = directory
                 plan = prepare(spec)
-                with patch("prioreffect_v2.experiments.run_method", side_effect=error):
+                with patch("priorlens.execution.experiments.run_method", side_effect=error):
                     with self.assertRaises(type(error)):
                         run_task(plan["manifest"], 0)
                 leaf = next((Path(directory) / "leaves").iterdir())
@@ -268,9 +266,10 @@ class CentralRegions(unittest.TestCase):
         self.assertAlmostEqual(result["adequacy"], .05)
 
     def test_central_region_spec_and_calibration_isolation(self):
-        from prioreffect_v2.calibration import context
+        from priorlens.execution.calibration import context
         spec = load_spec(ROOT / "configs/nig_smoke.yaml")
-        spec["methods"] = [{"preset": "cp_nested_directional_v2", "paths": 1, "region": "central"}]
+        spec["candidates"].update(meaning="number_deleted")
+        spec["methods"] = [{"preset": "cp_subsample_deletion_v2", "paths": 1, "region": "central"}]
         central = resolved_tasks(spec)[0]
         spec["methods"][0]["region"] = "exact_density"
         hdr = resolved_tasks(spec)[0]

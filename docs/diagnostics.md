@@ -1,8 +1,12 @@
 # Results and diagnostics
 
-## Standard output
+## Public `epss` output
 
-All method presets, including Lin, use the same layout:
+A successful run with an output directory writes `epss.csv` and `settings.json`. Optional `details: paths` and `details: candidates` add compressed archives. CP candidate rows include both reciprocal coverages. R/W reduce risks before selecting, so they have no per-path winning m. Read the [archive columns and redraw diagnostics](../README.md#keep-the-evidence-behind-an-epss-estimate) before reselecting. These files describe one observed dataset, not between-dataset uncertainty.
+
+## Advanced manifest output
+
+The following layout applies to `priorlens run`, not `priorlens epss`:
 
 | File / directory | Contents |
 |---|---|
@@ -34,9 +38,8 @@ reductions in its own output directory.
 | path_checksum | Identity of the generated path bank |
 | tie_count / runner_up_gap | Exact ties and separation from the next candidate |
 
-With a CP adequacy gate, EPSS averages the matched paths and match_rate gives
-their fraction. Lin records both selected cross-coverages, tie rate and the
-mean runner-up gap.
+With an optional research CP adequacy gate, EPSS averages the matched paths and match_rate gives
+their fraction.
 
 Posterior accuracy, matching adequacy and file integrity have separate outputs.
 IS weight ESS measures sampler efficiency; EPSS measures the prior comparison.
@@ -46,7 +49,7 @@ describe internal Monte Carlo variation.
 ## Resume
 
 ```bash
-priorlens run --spec examples/nig/all_methods.yaml --output results/nig --resume
+priorlens run --spec configs/risk_components_smoke.yaml --output results/risk --resume
 ```
 
 The runner checks completed leaves and schedules missing tasks from the same

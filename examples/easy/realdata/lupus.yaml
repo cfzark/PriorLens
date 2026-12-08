@@ -1,0 +1,7 @@
+data: ../../lupus/data.json
+model: lupus_logistic
+target: beta1
+method: [coverage, moment, wasserstein, curvature]
+location: 3
+candidates: {coverage: [0, 1], moment: [-1, 0, 1], wasserstein: [0, 1], curvature: [0, 10, 20]}
+reps: 4

@@ -5,17 +5,35 @@ from unittest.mock import patch
 
 import numpy as np
 
-from prioreffect_v2.core import Coordinate, TargetSpec, Measure, DefinitionError, NumericalFailure
-from prioreffect_v2.models import BuiltinModel
-from prioreffect_v2.inference import PosteriorProvider
-from prioreffect_v2.methods import resolve_method, risk_matching
-from prioreffect_v2.losses import posterior_risk
-from prioreffect_v2.risk_components import resolve_reference, RiskSampler, validate_risk_settings
-from prioreffect_v2.experiments import load_spec, resolved_tasks
+from priorlens.core import Coordinate, TargetSpec, Measure, DefinitionError, NumericalFailure
+from priorlens.models.builtin import BuiltinModel
+from priorlens.inference.provider import PosteriorProvider
+from priorlens.methods.registry import resolve_method, risk_matching
+from priorlens.matching.losses import posterior_risk
+from priorlens.matching.risk_components import resolve_reference, RiskSampler, validate_risk_settings
+from priorlens.execution.experiments import load_spec, resolved_tasks
 from pathlib import Path
 
 
 class RiskComponents(unittest.TestCase):
+    def test_exact_risk_ties_and_near_tie(self):
+        from priorlens.matching.risk_selection import risk_index
+        grid = np.array([-8,-7,-3,0,3])
+        gaps = np.array([[1,1,2,2,2], [2,2,1,2,1], [1,1,1,1,1],
+                         [1,np.nextafter(1.,2.),2,2,2]])
+        np.testing.assert_array_equal(grid[risk_index(grid,gaps)], [-7,0,0,-8])
+        np.testing.assert_array_equal(grid[risk_index(grid,gaps.T,axis=0)], [-7,0,0,-8])
+        np.testing.assert_array_equal(grid[risk_index(grid,gaps,'wiesenfarth')], [-7,0,0,-8])
+        from priorlens.matching.risk_selection import signed_minimum
+        self.assertEqual(signed_minimum([-3,-2,2],[1,0,0]),0)
+        # Actual estimator: same posterior at all sample sizes (constant loss).
+        with patch('priorlens.methods.registry.risk_from_moments',return_value=1.):
+            for family,expected in [('reimherr',0),('wiesenfarth',0)]:
+                result, rows, _ = risk_matching(self.model,self.data,self.info,self.base,
+                    self.target,self.method(family),[-1,0,1],PosteriorProvider(self.model),42)
+                self.assertEqual([x['loss'] for x in rows],[0.,0.,0.])
+                self.assertEqual(result['epss'],expected)
+
     def setUp(self):
         self.model = BuiltinModel("normal_known")
         self.data = self.model.validate_data({"y": [-1., 0., 1., 2.]})
@@ -44,8 +62,8 @@ class RiskComponents(unittest.TestCase):
                     counts = [len(c.args[0]["y"]) for c in fit.call_args_list]
                     self.assertEqual(counts, [4, 4, 3, 3, 4, 4, 5, 5] if family == "reimherr" else [4, 4, 5, 5, 4, 4, 3, 3])
                     self.assertEqual([c.args[1] for c in fit.call_args_list], ([self.info]*2+[self.base]*6) if family == "reimherr" else ([self.base]*2+[self.info]*6))
-                    self.assertEqual(simulate.call_count, 6 if sampling == "likelihood" else 0)
-                    self.assertEqual(subset.call_count, 6 if sampling == "bootstrap" else 0)
+                    self.assertEqual(simulate.call_count, 2 if sampling == "likelihood" else 0)
+                    self.assertEqual(subset.call_count, 8 if sampling == "bootstrap" else 6)
                     self.assertEqual(result["risk_components"]["sampling"], sampling)
                     self.assertEqual(len(curves), 3)
 
@@ -126,7 +144,7 @@ class RiskComponents(unittest.TestCase):
             with self.assertRaises(DefinitionError):
                 self.method(**extra)
         with self.assertRaises(DefinitionError):
-            resolve_method({"preset": "cp_source_faithful", "sampling": "bootstrap"})
+            resolve_method({"preset": "cp_subsample_deletion_v2", "sampling": "bootstrap"})
         for method in (self.method(theta_star=[1., 2.]), self.method(target_reference=[1., 2.])):
             with self.assertRaises(DefinitionError):
                 validate_risk_settings(method, self.model, self.target)

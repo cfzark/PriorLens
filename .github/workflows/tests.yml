@@ -18,6 +18,10 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install .
+      - name: Verify installed wheel independently of the checkout
+        run: python -I "$GITHUB_WORKSPACE/tools/check_wheel.py"
+        working-directory: ${{ runner.temp }}
       - run: python -m unittest discover -s tests
       - run: python tools/check_release.py
-      - run: python plotting/plot_realdata.py --output figures/ci
+      - run: python examples/run_demo.py nig --output results/ci-midge
+      - run: python plotting/plot_epss.py --input results/ci-midge/epss.csv --output figures/ci-midge

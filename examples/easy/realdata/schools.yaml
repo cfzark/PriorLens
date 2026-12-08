@@ -1,0 +1,7 @@
+data: ../../eight_schools/data.json
+model: eight_schools
+target: log_tau
+method: [coverage, moment, wasserstein]
+location: 6
+candidates: {coverage: [0, 1], moment: [-1, 0, 1], wasserstein: [0, 1]}
+reps: 4

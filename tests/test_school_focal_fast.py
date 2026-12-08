@@ -8,16 +8,16 @@ from unittest.mock import patch
 
 import numpy as np
 
-from prioreffect_v2.core import Coordinate, TargetSpec, DefinitionError, NumericalFailure
-from prioreffect_v2.models import BuiltinModel, SCHOOLS_Y, SCHOOLS_S
-from prioreffect_v2.inference import PosteriorProvider
-from prioreffect_v2.focal import FocalAnchor, PROTOCOL
-from prioreffect_v2.risk_components import RiskSampler, RiskDatasetBank, resolve_reference
-from prioreffect_v2.school_acceleration import batch_posteriors
-from prioreffect_v2.methods import resolve_method, run_method, clarke
-from prioreffect_v2.experiments import load_spec, resolved_tasks, prepare, run_task_group, merge
-from prioreffect_v2.losses import Coverage
-from prioreffect_v2.moments import marginal_summary
+from priorlens.core import Coordinate, TargetSpec, DefinitionError, NumericalFailure
+from priorlens.models.builtin import BuiltinModel, SCHOOLS_Y, SCHOOLS_S
+from priorlens.inference.provider import PosteriorProvider
+from priorlens.matching.focal import FocalAnchor, PROTOCOL
+from priorlens.matching.risk_components import RiskSampler, RiskDatasetBank, resolve_reference
+from priorlens.inference.school_acceleration import batch_posteriors
+from priorlens.methods.registry import resolve_method, run_method, clarke
+from priorlens.execution.experiments import load_spec, resolved_tasks, prepare, run_task_group, merge
+from priorlens.matching.losses import Coverage
+from priorlens.matching.moments import marginal_summary
 
 
 INFO = {"family": "schools", "mu_mean": 5., "mu_sd": 10., "tau_kind": "lognormal", "tau_scale": 6., "tau_log_sd": .3}
@@ -113,17 +113,16 @@ class SchoolFocalFast(unittest.TestCase):
             run_method(self.model, self.data, INFO, BASE, focal(), self.method(), [-8], FAST, 123)
 
     def test_jones_cp_focal_reference_fast(self):
-        for family in ("jones", "cp"):
-            for scheme in ("subsample_deletion", "bootstrap_augmentation"):
-                method = {"preset": f"{family}_{scheme}_v2", "paths": 2, "posterior_draws": 32, "quantile_grid_size": 12}
-                if family == "cp":
-                    method.update(region="equal_tail", cache_regions=True)
-                method = resolve_method(method)
-                a = run_method(self.model, self.data, INFO, BASE, focal(2), method, [0, 1], REFERENCE, 123)
-                b = run_method(self.model, self.data, INFO, BASE, focal(2), method, [0, 1], FAST, 123)
-                self.assertEqual(a[0]["path_checksum"], b[0]["path_checksum"])
-                self.assertEqual(a[0]["epss"], b[0]["epss"])
-                np.testing.assert_allclose([r["loss"] for r in a[1]], [r["loss"] for r in b[1]], rtol=1e-10, atol=1e-11)
+        for family, preset in (("jones","jones_source_adaptation_v2"), ("cp","cp_subsample_deletion_v2")):
+            method = {"preset": preset, "paths": 2, "posterior_draws": 32, "quantile_grid_size": 12}
+            if family == "cp":
+                method.update(region="equal_tail", cache_regions=True)
+            method = resolve_method(method)
+            a = run_method(self.model, self.data, INFO, BASE, focal(2), method, [0, 1], REFERENCE, 123)
+            b = run_method(self.model, self.data, INFO, BASE, focal(2), method, [0, 1], FAST, 123)
+            self.assertEqual(a[0]["path_checksum"], b[0]["path_checksum"])
+            self.assertEqual(a[0]["epss"], b[0]["epss"])
+            np.testing.assert_allclose([r["loss"] for r in a[1]], [r["loss"] for r in b[1]], rtol=1e-10, atol=1e-11)
 
     def test_clarke_conditions_both_sides_on_one_anchor(self):
         method = resolve_method({"preset": "clarke_kl_v2", "focal_protocol": PROTOCOL, "max_candidates": 10})
@@ -146,16 +145,13 @@ class SchoolFocalFast(unittest.TestCase):
             self.assertAlmostEqual(curves[0]["loss"], 0., places=12)
 
     def test_ppd_focal_paths_and_losses_preserved(self):
-        for preset in ("jones_source_adaptation_v2", "cp_source_faithful", "cp_directional_ppd"):
-            method = {"preset": preset, "paths": 2, "posterior_draws": 32, "quantile_grid_size": 12}
-            if preset.startswith("cp"):
-                method["region"] = "equal_tail"
-            method = resolve_method(method)
-            a = run_method(self.model, self.data, INFO, BASE, focal(3), method, [0, 1], REFERENCE, 123)
-            b = run_method(self.model, self.data, INFO, BASE, focal(3), method, [0, 1], FAST, 123)
-            self.assertEqual(a[0]["path_checksum"], b[0]["path_checksum"])
-            self.assertEqual(a[0]["source_checksum"], b[0]["source_checksum"])
-            np.testing.assert_allclose([r["loss"] for r in a[1]], [r["loss"] for r in b[1]], atol=1e-11)
+        method = {"preset": "jones_source_adaptation_v2", "paths": 2, "posterior_draws": 32, "quantile_grid_size": 12}
+        method = resolve_method(method)
+        a = run_method(self.model, self.data, INFO, BASE, focal(3), method, [0, 1], REFERENCE, 123)
+        b = run_method(self.model, self.data, INFO, BASE, focal(3), method, [0, 1], FAST, 123)
+        self.assertEqual(a[0]["path_checksum"], b[0]["path_checksum"])
+        self.assertEqual(a[0]["source_checksum"], b[0]["source_checksum"])
+        np.testing.assert_allclose([r["loss"] for r in a[1]], [r["loss"] for r in b[1]], atol=1e-11)
 
     def test_quantile_cache_uses_identical_solver_once(self):
         from scipy.optimize import brentq

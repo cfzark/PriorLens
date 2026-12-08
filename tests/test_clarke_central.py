@@ -7,12 +7,12 @@ import unittest
 import numpy as np
 from scipy import integrate, stats
 
-from prioreffect_v2.core import Coordinate, TargetSpec, Measure, DefinitionError, NumericalFailure
-from prioreffect_v2.central_tkl import central_truncated_kl
-from prioreffect_v2.regions import central_region
-from prioreffect_v2.models import BuiltinModel
-from prioreffect_v2.methods import resolve_method, run_method
-from prioreffect_v2.experiments import load_spec, resolved_tasks, prepare, run_task, merge
+from priorlens.core import Coordinate, TargetSpec, Measure, DefinitionError, NumericalFailure
+from priorlens.matching.central_tkl import central_truncated_kl
+from priorlens.matching.regions import central_region
+from priorlens.models.builtin import BuiltinModel
+from priorlens.methods.registry import resolve_method, run_method
+from priorlens.execution.experiments import load_spec, resolved_tasks, prepare, run_task, merge
 
 ROOT = Path(__file__).resolve().parents[1]
 

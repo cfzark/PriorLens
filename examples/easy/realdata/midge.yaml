@@ -1,0 +1,9 @@
+# Quick public example, not a production figure configuration.
+data: ../../nig/data.json
+model: nig
+target: mu
+method: [coverage, moment, wasserstein]
+location: 1.9
+candidates: {coverage: [0, 1, 7], moment: [-3, 0, 1], wasserstein: [0, 1, 2]}
+invalid_path_policy: redraw_whole_path
+reps: 4

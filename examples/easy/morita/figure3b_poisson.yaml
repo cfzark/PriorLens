@@ -1,0 +1,10 @@
+# One rate sweep. The Morita series is identical at every Gamma shape.
+data: counts.json
+model: poisson_gamma
+method: curvature
+interest: {family: gamma, shape: 0.5, rate: 0.1}
+field: rate
+location: [0.1, 5]
+step: 0.16333333333333336  # round 4.9/30 upward; endpoint 5 is included once
+epsilon_c: 1e6
+candidates: [0, 20]

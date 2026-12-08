@@ -12,9 +12,9 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from priorlens.stan_posterior import (load_posterior_spec, validate_posterior, indexed_name,
+from priorlens.inference.stan_posterior import (load_posterior_spec, validate_posterior, indexed_name,
     importance_draws, target_summaries, posterior, _nuts_draws)
-from prioreffect_v2.core import DefinitionError, NumericalFailure, TargetSpec
+from priorlens.core import DefinitionError, NumericalFailure, TargetSpec
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT/'examples/lupus_stan/posterior.yaml'
@@ -64,7 +64,9 @@ class StanPosteriorTests(unittest.TestCase):
 
     def test_lupus_inputs_match_existing_example(self):
         spec = load_posterior_spec(EXAMPLE)
-        old = yaml.safe_load((ROOT/'examples/lupus/quick_matching.yaml').read_text())
+        from priorlens.presets import MODELS
+        _, _, interest, baseline = MODELS['lupus_logistic']
+        old = dict(data=json.loads((ROOT/'data/lupus.json').read_text()), priors=dict(interest=interest, baseline=baseline))
         self.assertEqual(spec['data']['N'], 55)
         np.testing.assert_array_equal(spec['data']['x'], old['data']['x'])
         np.testing.assert_array_equal(spec['data']['y'], old['data']['y'])
@@ -78,7 +80,7 @@ class StanPosteriorTests(unittest.TestCase):
             self.assertEqual(actual['prior_df'], prior['df'])
 
     def test_schema_rejects_ambiguous_inputs(self):
-        changes = [lambda s:s.update(methods=['lin_ppd_v1']),
+        changes = [lambda s:s.update(methods=['lin_kl_predictive']),
                    lambda s:s['priors']['baseline'].update(N=55),
                    lambda s:s['prior_grid'].append(s['prior_grid'][0]),
                    lambda s:s['prior_grid'][0].update(prior_sclae=[1, 1]),
@@ -129,7 +131,7 @@ class StanPosteriorTests(unittest.TestCase):
             return GaussianBridge()
         fake = types.SimpleNamespace(StanModel=construct, compile_model=lambda p:p+'.so')
         with tempfile.TemporaryDirectory() as d, patch.dict('sys.modules', bridgestan=fake), \
-                patch('priorlens.stan_posterior.importlib.metadata.version', return_value='test'):
+                patch('priorlens.inference.stan_posterior.importlib.metadata.version', return_value='test'):
             root = Path(d); spec = self._write_spec(root)
             report = posterior(spec, root/'out')
             self.assertEqual(report['posterior_fits'], 4)
@@ -158,7 +160,7 @@ class StanPosteriorTests(unittest.TestCase):
     def test_failed_gate_saves_draws_without_done(self):
         fake = types.SimpleNamespace(StanModel=GaussianBridge, compile_model=lambda p:p+'.so')
         with tempfile.TemporaryDirectory() as d, patch.dict('sys.modules', bridgestan=fake), \
-                patch('priorlens.stan_posterior.importlib.metadata.version', return_value='test'):
+                patch('priorlens.inference.stan_posterior.importlib.metadata.version', return_value='test'):
             root = Path(d)
             spec = self._write_spec(root, lambda s:s['inference'].update(is_min_ess=1000000))
             with self.assertRaises(NumericalFailure): posterior(spec, root/'out')
@@ -193,7 +195,7 @@ class StanPosteriorTests(unittest.TestCase):
     @unittest.skipUnless(os.getenv('PRIORLENS_STAN_TEST_LIBRARY'), 'Set compiled library for Stan integration test')
     def test_actual_stan_density_matches_builtin_lupus(self):
         import bridgestan as bs
-        from prioreffect_v2.models import BuiltinModel
+        from priorlens.models.builtin import BuiltinModel
         s = load_posterior_spec(EXAMPLE)
         builtin = BuiltinModel('lupus_logistic')
         data = builtin.validate_data(s['data'])

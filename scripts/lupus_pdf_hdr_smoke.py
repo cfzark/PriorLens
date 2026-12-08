@@ -1,20 +1,19 @@
 """Small paired real-data CP region smoke, not a production submission.
 
-Uses the standard V2 task/strict-merge contracts and fixed IS15. The three
-methods share pseudo-data and fit seeds. No prior, historic grid or result
+Uses the standard V2 task/strict-merge contracts and fixed IS15. The two region rules share pseudo-data and fit seeds. No prior, historic grid or result
 is modified. Only joint coefficients are tested here.
 """
 import argparse
 import json
 from pathlib import Path
 
-from prioreffect_v2.core import write_json
-from prioreffect_v2.experiments import prepare, run_task_group, merge
-from prioreffect_v2.models import lupus_data
+from priorlens.core import write_json
+from priorlens.execution.experiments import prepare, run_task_group, merge
+from priorlens.models.builtin import lupus_data
 
 
 def smoke_spec(output):
-    common = dict(preset="cp_bootstrap_deletion_v2", paths=2, posterior_draws=32768,
+    common = dict(preset="cp_subsample_deletion_v2", paths=2, posterior_draws=32768,
                   path_group="paired_pdf_hdr_smoke", alphas=[.05], cache_regions=True)
     return dict(
         schema_version=1, run_mode="smoke", seed=20260312, seed_scheme="sha256_64_v2",
@@ -26,8 +25,7 @@ def smoke_spec(output):
         targets=[dict(id="beta_joint", coordinates=[dict(variable="beta0"), dict(variable="beta1")])],
         candidates=dict(values=[0, 10, 20], meaning="number_deleted", unit="observation"),
         methods=[dict(common, id="central_H1", region="central", loss_family="historical", gap_weight=1.),
-                 dict(common, id="pdf_hdr_H1", region="pdf_hdr", loss_family="historical", gap_weight=1.),
-                 dict(common, id="pdf_hdr_D0_cap", region="pdf_hdr", loss_family="direct", gap_weight=0., cap_nominal=True)],
+                 dict(common, id="pdf_hdr_H1", region="pdf_hdr", loss_family="historical", gap_weight=1.)],
         inference=dict(backend="importance", posterior_reuse="none", sobol_power=15,
                        sobol_max_power=15, is_min_ess=500),
         output_root=str(Path(output).resolve()))

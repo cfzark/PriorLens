@@ -53,7 +53,8 @@ methods:
   posterior_draws: 512
   projections: 16
   projection_rule: nig
-- preset: cp_source_faithful
+- preset: cp_subsample_deletion_v2
+  candidates: {values: [0, 1, 2], meaning: number_deleted, unit: observation}
   paths: 2
   posterior_draws: 512
   region:

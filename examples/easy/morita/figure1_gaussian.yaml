@@ -1,0 +1,8 @@
+# Only the Morita series. Observed responses are not used by curvature matching.
+data: ../gaussian.json
+model: normal_known
+method: curvature
+location: [-4, 4]
+step: 0.04
+epsilon_c: 5e6  # weak variance 1e6 / target variance 0.2
+candidates: [0, 20]  # information is linear; brackets the continuous solution

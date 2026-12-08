@@ -81,6 +81,40 @@ the generator draws responses conditional on it.
 
 ## 6. Configure and run
 
+### Custom whole-path rejection
+
+For the compact `epss` interface, put a deterministic check on your adapter
+class, **not** a resampling loop. For example, these checks apply to a Gaussian
+model with unknown mean and variance and the reference density
+`1/sigma²` (not to a Gaussian model with known variance):
+
+```python
+from priorlens import InadmissiblePosterior
+
+# Methods on your adapter:
+def check_candidate_size(self, count, prior):       # optional static preflight
+    if prior["family"] == "jeffreys" and count < 2:
+        raise InadmissiblePosterior("This reference posterior needs at least two rows")
+
+def check_posterior_admissibility(self, data, prior):
+    y = data["y"]
+    if prior["family"] == "jeffreys" and len(set(y)) < 2:
+        raise InadmissiblePosterior("Need two distinct observed values")
+    # Return None on success. Implement the criteria for all priors you support.
+```
+
+Select `invalid_path_policy: redraw_whole_path` and optionally
+`max_path_redraws: 100` in the job YAML. Only an `InadmissiblePosterior`
+from the subset check triggers replacement. An exception from size preflight,
+a failure fitting a posterior, or an undefined/uncertified moment stops the
+job. For R/W you still supply the separate `check_target_moments` hook.
+To allow empty subsets explicitly set `supports_empty_data = True` **only
+if** subsetting, posterior evaluation and the checks work at zero observations.
+Use aligned rows and avoid mutable state or RNG inside the check. Both arms
+and all prior locations share the accepted bank. Without an adapter a bare
+Stan file cannot opt into redraw. These compact-entry settings do not change
+the schema of the advanced manifest runner.
+
 Choose targets and transformations, method presets, prior locations, candidate
 meanings and explicit budgets. Validate the specification, run it into a new
 output directory, then inspect selected.csv and the per-task diagnostics.

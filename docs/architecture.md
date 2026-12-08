@@ -1,28 +1,34 @@
 # Architecture and extension
 
-| Layer | Files | Responsibility |
-|---|---|---|
-| Public API | priorlens/api.py, cli.py, workflows.py | Run/validate, compatibility translation, paired-risk summaries |
-| Stan-only posterior | priorlens/stan_posterior.py | Stan/JSON/YAML loading, NUTS/BridgeStan IS, shared-target posterior output |
-| Contracts | prioreffect_v2/core.py | Targets, coordinates, errors and seed utilities |
-| Models | models.py, quadrature.py | Likelihood/prior interfaces and optimized posteriors |
-| Inference | inference.py, school_acceleration.py | Backend dispatch, fit caches and diagnostics |
-| Pseudo-data | paths.py, risk_components.py, focal.py | Paths, risk data banks and focal-school design |
-| Loss / region | losses.py, regions.py, central_tkl.py | Wasserstein, risk, coverage and KL |
-| Methods | methods.py, morita_versions.py | Preset resolution and family dispatch |
-| Lin | lin.py, lin_runner.py | Nested data/selection kernels and common-task integration |
-| Selection | selection.py | Bidirectional signs, ties and CP adequacy |
-| Experiments | experiments.py, calibration.py | Plans, workers, recovery, merge and delta calibration |
-| Specialized engines | nig_cp.py, lupus_acceleration.py, prioreffect/ | Model-specific numerical acceleration |
+All installed code belongs to one Python package, [priorlens](../priorlens/).
+Users call `from priorlens import epss` or `priorlens epss`; neither requires a
+research checkout. The advanced public entry points (`run`, `validate`,
+`posterior`) also remain available from `priorlens`.
 
-## Lin grouping
+| Where to look inside `priorlens/` | What it owns |
+|---|---|
+| [easy.py](../priorlens/easy.py), [presets.py](../priorlens/presets.py), [api.py](../priorlens/api.py), [cli.py](../priorlens/cli.py) | User arguments, defaults, Python and command-line entry points |
+| [core.py](../priorlens/core.py), [models/](../priorlens/models/) | Target coordinates, errors, seeds, model likelihoods and priors |
+| [inference/](../priorlens/inference/) | Fit a posterior: quadrature, importance sampling, Stan resources and model-specific acceleration |
+| [matching/](../priorlens/matching/) | Construct pseudo-data paths and credible regions, compute discrepancies, apply selection and tie rules |
+| [methods/](../priorlens/methods/) | Compose those operations into individual EPSS methods and resolve method presets |
+| [execution/](../priorlens/execution/) | Plan tasks, distribute work, save path/candidate details and recover runs |
+| [replay/](../priorlens/replay/) | Reproduce paper-specific numerical settings and random streams |
 
-Manifest leaves remain per prior/method/target. Each Lin task carries its
-method's target group. The first target evaluates the group together; following
-targets retrieve their curves and selections from a bounded result cache.
-Baseline regions and path banks have a separate bounded cache shared across
-prior cells and the two variants. Independent workers compute the same values
-from the recorded seeds.
+For Jones, start at [methods/wasserstein.py](../priorlens/methods/wasserstein.py):
+it selects the predictive paths and numerical settings. The shared
+[two-arm evaluator](../priorlens/matching/bidirectional.py) fits the candidate
+posteriors; the [losses module](../priorlens/matching/losses.py) defines the
+Wasserstein distance. For Morita, start at
+[methods/curvature.py](../priorlens/methods/curvature.py). Its
+[model-specific presets](../priorlens/methods/morita_presets.py) implement
+different information criteria, not successive software versions.
+
+The old top-level kernel namespaces are not installed. For example, adapter
+authors can import `TargetSpec`, `BuiltinModel` and `PosteriorProvider`
+directly from `priorlens`. The advanced runner
+fingerprints the installed source tree: start a new run under this layout
+rather than mixing it with tasks from an old manifest.
 
 ## Adding components
 

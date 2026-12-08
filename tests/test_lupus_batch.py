@@ -1,7 +1,8 @@
 import unittest
 import numpy as np
-from prioreffect import lupus_batch as batch, lupus_logistic as lupus
-from prioreffect.lupus_jones_source_paths import run_source_path
+from priorlens.inference import lupus_batch as batch
+from priorlens.inference import lupus_logistic as lupus
+from priorlens.replay.lupus_jones import run_source_path
 
 
 class NumpyBatchTests(unittest.TestCase):

@@ -11,9 +11,9 @@ from types import SimpleNamespace
 
 import numpy as np
 from priorlens import epss
-from priorlens.deletion import select
+from priorlens.methods.coverage import select
 from priorlens.presets import locations, MODELS, prior_at
-from prioreffect_v2.models import BuiltinModel
+from priorlens.models.builtin import BuiltinModel
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT/"examples/easy/gaussian.json"
@@ -21,6 +21,56 @@ CUSTOM = ROOT/"examples/easy/regression"
 
 
 class EasyTests(unittest.TestCase):
+    def test_lupus_is18_warning_is_not_a_hard_gate_waiver(self):
+        from priorlens.inference.provider import importance_posterior, weight_diagnostics
+        from priorlens.core import NumericalFailure
+        model=BuiltinModel("lupus_logistic")
+        d=json.loads((ROOT/"examples/lupus/data.json").read_text())
+        p=MODELS["lupus_logistic"][2]
+        settings=dict(lupus_paper_is18=True,sobol_power=18,sobol_max_power=18)
+        reference=importance_posterior(model,d,p,settings,314)
+        self.assertEqual(reference.points.shape,(2**18,2))
+        # Reference values from the independent Section 5.4 diagnostic fitter.
+        np.testing.assert_allclose(reference.weights@reference.points,[-.90464301,3.03581324],atol=1e-7,rtol=0)
+        for hard in (False,True):
+            def warned(*a,**kw):
+                weights,acc=weight_diagnostics(*a,**kw)
+                acc.update(pareto_k=.8,converged=False)
+                if hard: acc["relative_ess"]=.01
+                return weights,acc
+            with patch("priorlens.inference.provider.weight_diagnostics",warned):
+                if hard:
+                    with self.assertRaises(NumericalFailure): importance_posterior(model,d,p,settings,314)
+                else:
+                    post=importance_posterior(model,d,p,settings,314)
+                    self.assertTrue(post.accuracy["k_warning"])
+                    self.assertFalse(post.accuracy["converged"])
+                    np.testing.assert_array_equal(post.weights,reference.weights)
+
+    def test_morita_figure_configs_and_default(self):
+        configs = ROOT/"examples/easy/morita"
+        gauss = epss(config=configs/"figure1_gaussian.yaml")
+        self.assertEqual(len(gauss),201)
+        np.testing.assert_allclose(gauss.epss,4.999999,rtol=0,atol=1e-12)
+        self.assertEqual(gauss.attrs["settings"]["curvature"]["epsilon_c"],5e6)
+        poisson = epss(config=configs/"figure3b_poisson.yaml")
+        np.testing.assert_allclose(poisson.location,np.linspace(.1,5,31))
+        np.testing.assert_allclose(poisson.epss,poisson.location*(1-1e-6),rtol=0,atol=1e-12)
+        default = epss(DATA,model="normal_known",method="curvature")
+        self.assertAlmostEqual(default.epss[0],4.9995)
+        self.assertEqual(default.rule[0],"pre_data_curvature_c10000")
+        override = epss(config=configs/"figure1_gaussian.yaml",location=0,step=None,epsilon_c=2)
+        self.assertAlmostEqual(override.epss[0],2.5)
+
+    def test_epsilon_c_validation(self):
+        for invalid in (1,0,-2,True,np.nan,np.inf,"bad",{}):
+            with self.subTest(invalid=invalid),self.assertRaisesRegex(ValueError,"epsilon_c"):
+                epss(DATA,model="normal_known",method="curvature",epsilon_c=invalid)
+        with self.assertRaisesRegex(ValueError,"epsilon_c"):
+            epss(DATA,model="normal_known",method="coverage",epsilon_c=5)
+        with self.assertRaisesRegex(ValueError,"epsilon_c"):
+            epss(config=CUSTOM/"curvature.yaml",epsilon_c=5)
+
     def test_cli_multiple_methods(self):
         from priorlens.cli import main
         from io import StringIO
@@ -97,9 +147,16 @@ class EasyTests(unittest.TestCase):
             self.assertTrue(np.isfinite(frame.epss).all())
             self.assertEqual(len(frame),3)
             self.assertIn("median" if model=="lupus_logistic" else "mean",frame.rule.iloc[-1])
+            if model=="lupus_logistic":
+                settings=frame.attrs["settings"]
+                self.assertEqual(settings["inference"]["sobol_power"],18)
+                self.assertEqual(settings["inference"]["sobol_max_power"],18)
+                self.assertEqual([c["method"] for c in settings["lupus_is18_cells"]],
+                                 ["coverage","wasserstein","moment"])
+                self.assertTrue(all(c["n_fits"]>0 for c in settings["lupus_is18_cells"]))
         w=epss(DATA,model="normal_known",method="moment",moment_style="wiesenfarth",reps=2)
         self.assertIn("wiesenfarth",w.rule[0])
-        for bad in [dict(method="lin"),dict(candidates=[0,8]),dict(moment_style="wiesenfarth")]:
+        for bad in [dict(method="unknown"),dict(candidates=[0,8]),dict(moment_style="wiesenfarth")]:
             with self.assertRaises(ValueError): epss(DATA,model="normal_known",**bad)
 
     def test_cli_and_portable_example(self):

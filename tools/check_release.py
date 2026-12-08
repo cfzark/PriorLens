@@ -17,6 +17,8 @@ def files():
             raise ValueError('Symlink directory is not a portable release')
         dirs[:]=sorted(d for d in dirs if d not in SKIP and not d.endswith('.egg-info')) if depth<8 else []
         for name in sorted(names):
+            if depth == 0 and name == '.git':
+                continue  # A linked worktree stores its Git metadata in a pointer file.
             p=Path(base)/name
             if p.suffix in {'.pyc','.so','.o'}:continue
             if p.is_symlink():raise ValueError('Symlink is not a portable release file: '+str(p))
@@ -31,11 +33,17 @@ def check(check_manifest=True):
     errors=[]
     for p in paths:
         rel=p.relative_to(ROOT).as_posix()
+        # Paper reference PDFs and compressed CSVs are checked by both manifests.
+        if rel.startswith("reproduction/reference/") and p.suffix in {".pdf",".gz"}:
+            continue
         text=p.read_text(encoding='utf-8')
         # Split literals keep the check itself free of the forbidden paths.
         forbidden=['/ho'+'me/','/nf'+'s/','stats_'+'dept','/Users'+'/']
         if any(x in text for x in forbidden):errors.append('Machine-specific text: '+rel)
         if p.suffix=='.md':
+            # CLI snippets are not Markdown links but must also run from the checkout.
+            for name in re.findall(r'(?<![\w/])(?:examples|configs|plotting)/[\w./-]+\.(?:yaml|json|py|stan)\b',text):
+                if not (ROOT/name).is_file():errors.append(f'Missing documented input: {rel} -> {name}')
             for target in re.findall(r'\]\(([^)]+)\)',text):
                 if '://' in target or target.startswith('#'):continue
                 target=target.split('#')[0]
@@ -43,10 +51,13 @@ def check(check_manifest=True):
     source=json.loads((ROOT/'source_map.json').read_text())
     for name,meta in source['files'].items():
         if sha(ROOT/name)!=meta['release_sha256']:errors.append('Changed mapped kernel: '+name)
-    data=json.loads((ROOT/'data/manifest.json').read_text())
-    for name,meta in data['tables'].items():
-        if sha(ROOT/'data'/name)!=meta['sha256']:errors.append('Changed data table: '+name)
-    tree=ast.parse((ROOT/'src/prioreffect_v2/methods.py').read_text())
+    inputs = {"midge":"nig","eight_schools":"eight_schools","lupus":"lupus"}
+    if {p.name for p in (ROOT/"data").iterdir()} != {"README.md", *(k+".json" for k in inputs)}:
+        errors.append("data/ should contain only the three observed inputs and README")
+    for name,example in inputs.items():
+        if json.loads((ROOT/"data"/(name+".json")).read_text()) != json.loads((ROOT/"examples"/example/"data.json").read_text()):
+            errors.append("Observed example differs from data/: "+name)
+    tree=ast.parse((ROOT/'priorlens/methods/registry.py').read_text())
     resolver=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='resolve_method')
     allowed=next(ast.literal_eval(n.value) for n in resolver.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='allowed' for t in n.targets))
     catalog=(ROOT/'docs/options.md').read_text()
@@ -57,7 +68,7 @@ def check(check_manifest=True):
         actual={p.relative_to(ROOT).as_posix():sha(p) for p in paths if p.name!='release_manifest.json'}
         if manifest!=actual:errors.append('Release manifest differs: regenerate intentionally after review')
     if errors:raise ValueError('\n'.join(errors))
-    return dict(status='pass',files=len(names),method_keys=len(allowed),mapped_sources=len(source['files']),tables=len(data['tables']))
+    return dict(status='pass',files=len(names),method_keys=len(allowed),mapped_sources=len(source['files']),observed_inputs=len(inputs))
 
 
 if __name__=='__main__':print(json.dumps(check(),indent=2))

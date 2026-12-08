@@ -8,15 +8,15 @@ from pathlib import Path
 from unittest.mock import patch
 import numpy as np
 
-from prioreffect_v2.core import Coordinate,TargetSpec,Measure,DefinitionError,NumericalFailure,validate_grid,digest
-from prioreffect_v2.models import BuiltinModel,SCHOOLS_Y,SCHOOLS_S
-from prioreffect_v2.inference import PosteriorProvider,weight_diagnostics
-from prioreffect_v2.selection import BidirectionalSelector
-from prioreffect_v2.losses import Coverage,kl
-from prioreffect_v2.paths import build_paths
-from prioreffect_v2.experiments import load_spec,resolved_tasks,prepare,run_task,merge
-from prioreffect_v2.methods import morita
-from prioreffect_v2.quadrature import WeightedPosterior
+from priorlens.core import Coordinate,TargetSpec,Measure,DefinitionError,NumericalFailure,validate_grid,digest
+from priorlens.models.builtin import BuiltinModel,SCHOOLS_Y,SCHOOLS_S
+from priorlens.inference.provider import PosteriorProvider,weight_diagnostics
+from priorlens.matching.selection import BidirectionalSelector
+from priorlens.matching.losses import Coverage,kl
+from priorlens.matching.paths import build_paths
+from priorlens.execution.experiments import load_spec,resolved_tasks,prepare,run_task,merge
+from priorlens.methods.registry import morita
+from priorlens.inference.quadrature import WeightedPosterior
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -105,14 +105,15 @@ class Contracts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             spec["output_root"] = directory
             plan = prepare(spec)
-            with patch("prioreffect_v2.experiments.runtime_fingerprint",return_value={"changed":True}):
+            with patch("priorlens.execution.experiments.runtime_fingerprint",return_value={"changed":True}):
                 with self.assertRaises(DefinitionError): run_task(plan["manifest"],0)
 
     def test_calibration_roundtrip_and_context_gate(self):
-        from prioreffect_v2.calibration import calibrate
+        from priorlens.execution.calibration import calibrate
         spec = load_spec(ROOT/"configs/normal_smoke.yaml")
         spec["prior_grid"] = [{"prior_id":"center","mean":0.}]
-        spec["methods"] = [{"preset":"cp_source_faithful","paths":2,"region":"equal_tail"}]
+        spec["candidates"] = {"meaning":"number_deleted","values":[0,1,2],"unit":"observation"}
+        spec["methods"] = [{"preset":"cp_subsample_deletion_v2","paths":2,"region":"equal_tail"}]
         with tempfile.TemporaryDirectory() as directory:
             spec["output_root"] = str(Path(directory)/"calibration")
             plan = prepare(spec)
@@ -171,12 +172,14 @@ class Contracts(unittest.TestCase):
 
     def test_no_legacy_imports(self):
         import ast
-        for path in (ROOT/"src/prioreffect_v2").glob("*.py"):
+        files=list((ROOT/"priorlens").rglob("*.py"))
+        self.assertTrue(files)
+        for path in files:
             tree=ast.parse(path.read_text())
             for node in ast.walk(tree):
-                if isinstance(node,ast.ImportFrom): self.assertNotEqual(node.module,"prioreffect")
+                if isinstance(node,ast.ImportFrom): self.assertNotIn((node.module or "").split(".")[0],("prioreffect","prioreffect_v2"))
                 if isinstance(node,ast.Import):
-                    for alias in node.names: self.assertFalse(alias.name.startswith("prioreffect."))
+                    for alias in node.names: self.assertNotIn(alias.name.split(".")[0],("prioreffect","prioreffect_v2"))
 
     def test_source_faithful_scope(self):
         spec=load_spec(ROOT/"configs/eight_schools_smoke.yaml")

@@ -1,6 +1,6 @@
 # Data, targets and configuration
 
-This page describes EPSS specifications. The separate
+This page describes the advanced manifest format for `priorlens run`. For a compact `priorlens epss --config` YAML, see the [one-call guide](../README.md). The separate
 [posterior-only schema](stan_posterior.md) takes Stan, JSON and YAML without
 methods or candidate grids.
 
@@ -36,7 +36,7 @@ adapter that implements the intended resampling unit.
 
 Preprocess covariates once. Bootstrap resamples aligned rows; likelihood/PPD
 resamples design rows and generates fresh responses using the fixed transformation.
-Lupus prediction targets and Lin design records use x_center/x_divisor.
+Lupus prediction targets use x_center/x_divisor.
 Coefficient-only targets can omit both. The example includes complete metadata.
 
 ## Target coordinates
@@ -66,15 +66,14 @@ The declared coordinates define the geometry used by distances and regions.
 |---|---|---|
 | Reimherr | baseline_size_offset | baseline N+m |
 | Wiesenfarth | informative_size_reduction | informative N-m |
-| Jones/CP augmentation | number_augmented | N+m, with directional sign selection |
-| Jones/CP deletion | number_deleted | N-m, with directional sign selection |
+| Jones augmentation | number_augmented | N+m, with directional sign selection |
+| CP deletion | number_deleted | N-m, with directional sign selection |
 | Clarke/Morita | pseudo_sample_size | m |
-| Lin | informative_fresh_size_reduction | informative fresh N-m, signed m in [-N,N] |
+| Lin | informative_fresh_size_reduction | informative fresh N-m, signed integer with −N < m < N |
 
 Values are sorted unique integers. min_retained bounds retained sample size for
 the generic grids; model checks separately establish posterior admissibility
-and required moments. Lin checks its signed range and the informative prior at
-the zero-data endpoint.
+and required moments. Lin requires a nonempty predictive sample.
 
 Focal Schools retain the original observation exactly once and change auxiliary
 schools, with focal_protocol: fixed_observed_anchor_v1. theta[k] uses the original

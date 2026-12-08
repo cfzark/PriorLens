@@ -1,44 +1,15 @@
-# Pseudo-data sampling
+# How the public methods generate data
 
-The experiment has three repetition levels: outer datasets, internal paths/risk
-datasets, and posterior points/draws.
+One observed dataset is the unit of analysis. Internal replications are not independent observed datasets, and posterior draws are not pseudo-observations.
 
-| Law | Parameter source | New data |
+| Public method | Data within one replication | Across candidate sizes and prior settings |
 |---|---|---|
-| bootstrap | Empirical observed distribution | Complete rows with replacement |
-| subsample deletion | Observed rows | Nested without-replacement subsets |
-| likelihood | Fixed plug-in parameter | Empirical design rows and fresh responses |
-| joint PPD | One posterior parameter draw per path | Empirical design rows and conditionally independent responses |
+| Coverage | Randomly permute observed rows without replacement; compare the same retained subset in both arms. At zero deletion both posteriors use the original sample. | Nested subsets; reuse the permutation across the prior grid. |
+| Moment, Reimherr default | Sample observed rows with replacement; target size N, baseline size N+m. | Nested prefixes; reuse compatible banks across prior settings. Reduce risks before selecting m. |
+| Moment, Wiesenfarth style | Generate fresh responses from the likelihood at the plug-in parameter; baseline size N, target size N−m. | Nested prefixes under the same generating law. Changing the generating parameter changes the law. |
+| Wasserstein | Draw one parameter vector from the full target posterior. Conditional on it, generate fresh additions independently for each size and arm. Keep the observed sample on both sides. | No nested prefixes. Reuse random inputs across the prior grid, not necessarily the resulting parameter draws or responses. |
+| Lin–KL | Draw one baseline posterior parameter per path and generate fresh responses conditional on it. The target receives only the first N−m responses. | Nested prefixes of a length-(2N−1) sequence, shared across target priors; even m=0 uses fresh target data. |
 
-A PPD path shares its global parameter. Integrating this parameter induces
-dependence among responses. Schools share mu,tau and have distinct local effects.
+Within a predictive path, responses can be dependent after integrating out the shared parameter. For models with design variables the prediction rule also specifies the design of a new unit; it does not follow from a posterior draw alone.
 
-## Default constructions
-
-| Method | Construction |
-|---|---|
-| Reimherr | Bootstrap; baseline N+m vs informative N |
-| Wiesenfarth | Likelihood at baseline natural-coordinate posterior means; informative N-m vs baseline N |
-| Jones source adaptation | Informative posterior parameter per path; independent additions across sizes/directions conditional on it |
-| CP bootstrap deletion | Length-N bootstrap vector with nested N-m prefixes, shared by both directions |
-| CP bootstrap augmentation | Observed data plus nested bootstrap additions |
-| Lin PPD | Baseline posterior parameter per path; length-2N fresh vector with nested N-m prefixes |
-| Lin plug-in | Same nested design with fixed baseline natural-coordinate means |
-
-At m=0, augmentation compares the original observed posteriors. Bootstrap
-deletion uses resampled N rows; Lin uses fresh N rows.
-
-R/W sampling is configurable. shared_by_size couples compatible laws across
-methods/priors at the same size; distinct sizes use independent streams.
-The [preset catalog](methods/index.md) lists the PPD and empirical alternatives.
-
-## Conditional data laws
-
-For NIG/Jeffreys, bootstrap samples may have zero residual variation.
-redraw_whole_path conditions matching paths on proper candidate posteriors;
-redraw_baseline_proper conditions the risk dataset law. Rejection counts and
-retry caps are recorded. Clarke uses the feasible enumeration of proper
-baseline posteriors and records excluded candidate counts.
-
-Focal Schools retains the original school ID/y/s exactly once, with distinct
-IDs for auxiliary schools. The [model table](models.md) lists focal-method support.
+For coverage and nested moment matching, `invalid_path_policy: redraw_whole_path` conditions the path bank on every required prefix being admissible across the grid. See the [defaults and audit records](../README.md#when-a-retained-sample-cannot-give-a-proper-posterior). A numerical failure is not evidence of an improper posterior.

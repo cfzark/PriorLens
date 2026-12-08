@@ -10,12 +10,12 @@ from unittest.mock import patch
 import numpy as np
 from scipy.special import digamma, polygamma
 
-from prioreffect_v2.core import Coordinate, TargetSpec, UndefinedMoment, UncertifiedMoment, DefinitionError, digest
-from prioreffect_v2.models import BuiltinModel, SCHOOLS_Y, SCHOOLS_S
-from prioreffect_v2.moments import check_target_moments, marginal_summary
-from prioreffect_v2.methods import resolve_method, run_method
-from prioreffect_v2.risk_components import RiskSampler, RiskDatasetBank
-from prioreffect_v2.experiments import load_spec, resolved_tasks, prepare, run_task, NumericalErrorForCLI
+from priorlens.core import Coordinate, TargetSpec, UndefinedMoment, UncertifiedMoment, DefinitionError, digest
+from priorlens.models.builtin import BuiltinModel, SCHOOLS_Y, SCHOOLS_S
+from priorlens.matching.moments import check_target_moments, marginal_summary
+from priorlens.methods.registry import resolve_method, run_method
+from priorlens.matching.risk_components import RiskSampler, RiskDatasetBank
+from priorlens.execution.experiments import load_spec, resolved_tasks, prepare, run_task, NumericalErrorForCLI
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = {"family": "jeffreys"}
@@ -89,14 +89,14 @@ class RiskMomentsShared(unittest.TestCase):
         for mode in ("marginal", "legacy_joint"):
             method = resolve_method({"preset": "reimherr_project_bootstrap_v2", "risk_moments": mode, "target_reference": [0., 0.], "risk_reps": 2})
             for backend in ("optimized", "importance"):
-                with patch("prioreffect_v2.inference.importance_posterior", side_effect=AssertionError("Reject before IS fit")):
+                with patch("priorlens.inference.provider.importance_posterior", side_effect=AssertionError("Reject before IS fit")):
                     result = run_method(self.nig, self.data(3), INFO, BASE, self.joint, method, [0], {"backend": backend}, 123)[0]
                 self.assertEqual(result["status"], "undefined_moment")
                 self.assertIsNone(result["epss"])
 
     def test_jones_checks_second_moment_but_cp_does_not_require_it(self):
         for family, expected in (("jones", "undefined_moment"), ("cp", "matched")):
-            method = resolve_method({"preset": family+"_subsample_deletion_v2", "paths": 1, "region": "central", "posterior_draws": 64})
+            method = resolve_method({"preset": ("jones_source_adaptation_v2" if family=="jones" else "cp_subsample_deletion_v2"), "paths": 1, "region": "central", "posterior_draws": 64})
             result = run_method(self.nig, self.data(3), INFO, BASE, self.joint, method, [0], {}, 123)[0]
             self.assertEqual(result["status"], expected)
 
@@ -204,7 +204,7 @@ class RiskMomentsShared(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             spec["output_root"] = directory
             plan = prepare(spec)
-            with patch("prioreffect_v2.methods.risk_matching", side_effect=UndefinedMoment("test certificate failure")):
+            with patch("priorlens.methods.registry.risk_matching", side_effect=UndefinedMoment("test certificate failure")):
                 with self.assertRaises(NumericalErrorForCLI):
                     run_task(plan["manifest"], 0)
             leaves = list((Path(directory)/"leaves").iterdir())
@@ -212,11 +212,11 @@ class RiskMomentsShared(unittest.TestCase):
             self.assertFalse((leaves[0]/"done.json").exists())
 
     def test_new_controls_reject_invalid_values_and_wrong_families(self):
-        for extra in ({"risk_coupling": "nested"}, {"risk_moments": "sample_anyway"}, {"risk_data_seed": -1}):
+        for extra in ({"risk_coupling": "invalid"}, {"risk_moments": "sample_anyway"}, {"risk_data_seed": -1}):
             with self.assertRaises(DefinitionError):
                 resolve_method({"preset": "reimherr_project_bootstrap_v2", **extra})
         with self.assertRaises(DefinitionError):
-            resolve_method({"preset": "cp_source_faithful", "risk_coupling": "shared_by_size"})
+            resolve_method({"preset": "cp_subsample_deletion_v2", "risk_coupling": "shared_by_size"})
 
 
 if __name__ == "__main__":

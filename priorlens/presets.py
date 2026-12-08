@@ -1,0 +1,72 @@
+"""Small public vocabulary. Versioned research presets are not user options."""
+from copy import deepcopy
+from decimal import Decimal
+from math import isfinite
+
+
+METHODS = {
+    "lin": "KL-based posterior matching",
+    "clarke": "KL-based prior matching",
+    "curvature": "Pre-data curvature matching",
+    "moment": "Moment-based matching",
+    "wasserstein": "Wasserstein-based matching",
+    "coverage": "Coverage-based matching",
+}
+SCALAR = {"normal_known", "beta_binomial", "poisson_gamma"}
+_schools = dict(family="schools", mu_mean=0, mu_sd=25, tau_kind="half_t", tau_df=4)
+_logit = dict(family="student_t", df=7)
+# target, varying field, informative prior, baseline prior
+MODELS = {
+    "normal_known": ("mu", "mean", dict(family="normal", mean=0, sd=.2**.5), dict(family="flat")),
+    "beta_binomial": ("p", "beta_mean", dict(family="beta", a=3, b=3), dict(family="flat")),
+    "poisson_gamma": ("lambda", "gamma_mean", dict(family="gamma", shape=4, rate=2), dict(family="flat")),
+    "nig": ("mu", "mu0", dict(family="nig", mu0=1.9, tau0_sq=1, kappa=.5, eta=.005), dict(family="jeffreys")),
+    "eight_schools": ("log_tau", "tau_scale", dict(_schools, tau_scale=6), dict(_schools, tau_scale=25)),
+    "gaussian_scale": ("log_sigma", "epsilon", dict(family="ig_epsilon", epsilon=1., mu_mean=0., mu_sd=25.),
+                       dict(family="half_t", df=4., scale=1000., mu_mean=0., mu_sd=25.)),
+    "lupus_logistic": ("beta1", "loc.1", dict(_logit, loc=[0, 3], scale=[10, 2.5]),
+                      dict(_logit, loc=[0, 0], scale=[10, 1000])),
+}
+
+
+def locations(value, step=None):
+    vals = value if isinstance(value, (list, tuple)) else [value]
+    if len(vals) not in (1, 2) or any(isinstance(v, bool) or not isfinite(float(v)) for v in vals):
+        raise ValueError("location must be a finite number or [lower, upper]")
+    lo, hi = Decimal(str(vals[0])), Decimal(str(vals[-1]))
+    if step is not None and (not isfinite(float(step)) or float(step) <= 0):
+        raise ValueError("step must be finite and positive")
+    if hi < lo:
+        raise ValueError("location range must be increasing")
+    if hi == lo:
+        return [float(lo)]
+    width = Decimal(str(step)) if step is not None else (hi-lo)/100
+    count = int((hi-lo)//width)
+    if count > 100000:
+        raise ValueError("Grid too large; increase step")
+    grid = [lo+i*width for i in range(count+1)]
+    if grid[-1] != hi:
+        grid.append(hi)
+    return [float(v) for v in grid]
+
+
+def prior_at(template, field, value=None):
+    p = deepcopy(template)
+    if field == "beta_mean":
+        total = p["a"] + p["b"]
+        if value is None:
+            return p["a"]/total
+        p.update(a=total*value, b=total*(1-value))
+    elif field == "gamma_mean":
+        if value is None:
+            return p["shape"]/p["rate"]
+        p["shape"] = value*p["rate"]
+    else:
+        key, *index = field.split(".")
+        if key not in p or len(index)>1 or index and (not index[0].isdigit() or int(index[0])>=len(p[key])):
+            raise ValueError(f"Grid field {field!r} must identify an existing prior parameter")
+        obj, k = (p[key], int(index[0])) if index else (p, key)
+        if value is None:
+            return obj[k]
+        obj[k] = value
+    return p

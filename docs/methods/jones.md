@@ -1,15 +1,22 @@
 # Jones and Wasserstein computation
 
+Implementation: [Jones method](../../priorlens/methods/wasserstein.py)
+and [Wasserstein distance](../../priorlens/matching/losses.py).
+
 For observed data X of size N, source-style paths draw one parameter from the
 informative observed posterior and generate additions independently across
-candidate sizes and directions, conditional on that parameter.
+candidate sizes and directions, conditional on that parameter. Across target
+prior settings within a dataset the source-style methods reuse random streams,
+not parameter values or outcomes. The latent draw and each (path, size, arm)
+use separate streams. A changed prior still supplies its own posterior.
+In logistic regression the same resampled predictors and uniform variates
+are used, with success probabilities computed under each sampled parameter.
 
 - Positive m: q_pi(theta|X) vs q_b(theta|X+Y_plus_m).
 - Negative m: q_b(theta|X) vs q_pi(theta|X+Y_minus_m).
 
 Select within each path, then average signed m. Source-style ties prefer the
-positive direction and then the smallest addition. Empirical/nested presets
-use their declared negative-direction tie preference.
+positive direction and then the smallest addition.
 
 ## Scalar W2
 
@@ -37,8 +44,8 @@ projections sets the direction count. Cloud projections use 256 midpoint
 quantiles, or sorted pairing under empirical_sort.
 
 Target transformations and scales define the geometry. The generic runner uses
-the declared coordinates. The saved Lupus joint comparison's baseline-SD
-geometry is recorded in [case settings](../cases.md).
+the declared coordinates. The [Lupus example](../cases.md) matches the slope
+alone and therefore uses scalar rather than sliced Wasserstein distance.
 
 ```yaml
 methods:

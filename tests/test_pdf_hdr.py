@@ -9,12 +9,12 @@ import numpy as np
 from scipy import stats
 from scipy.stats import qmc
 
-from prioreffect_v2.core import Coordinate, TargetSpec, Measure, DefinitionError, NumericalFailure
-from prioreffect_v2.density_hdr import density_hdr_region
-from prioreffect_v2.experiments import resolved_tasks
-from prioreffect_v2.losses import Coverage, coverage_terms
-from prioreffect_v2.models import BuiltinModel, lupus_data
-from prioreffect_v2.quadrature import WeightedPosterior
+from priorlens.core import Coordinate, TargetSpec, Measure, DefinitionError, NumericalFailure
+from priorlens.matching.density_hdr import density_hdr_region
+from priorlens.execution.experiments import resolved_tasks
+from priorlens.matching.losses import Coverage, coverage_terms
+from priorlens.models.builtin import BuiltinModel, lupus_data
+from priorlens.inference.quadrature import WeightedPosterior
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from lupus_pdf_hdr_smoke import smoke_spec
@@ -116,7 +116,7 @@ class PDFHDRTests(unittest.TestCase):
     def test_standard_planner_and_paired_seeds(self):
         spec = smoke_spec("unused_pdf_hdr_test")
         tasks = resolved_tasks(spec)
-        self.assertEqual(len(tasks), 6)
+        self.assertEqual(len(tasks), 4)
         for prior in ("near", "far"):
             self.assertEqual(len({t["seed"] for t in tasks if t["prior_id"] == prior}), 1)
         self.assertEqual(spec["inference"]["sobol_power"], 15)
@@ -129,7 +129,7 @@ class PDFHDRTests(unittest.TestCase):
         spec["targets"].append(dict(id="beta0", coordinates=[dict(variable="beta0")]))
         for method in spec["methods"]:
             method["region"] = dict(beta_joint=method["region"], beta0="central")
-        self.assertEqual(len(resolved_tasks(spec)), 12)
+        self.assertEqual(len(resolved_tasks(spec)), 8)
 
 
 if __name__ == "__main__":

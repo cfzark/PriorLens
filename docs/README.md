@@ -2,9 +2,9 @@
 
 For EPSS start with the [one-call guide](../README.md) or the
 [conjugate notebook](../notebooks/conjugate_epss.ipynb). You do not need a
-manifest or a Stan compilation for the six built-ins. The references below
+manifest or a Stan compilation for the built-in models. The references below
 cover the advanced research workflows, including the [Stan-only posterior
-workflow](stan_posterior.md) and [historical case settings](cases.md).
+workflow](stan_posterior.md) and the [observed-data recipes](cases.md).
 
 1. [Install and execute](installation.md).
 2. Choose [model names and priors](models.md).

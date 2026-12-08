@@ -41,7 +41,7 @@ candidates:
   meaning: number_augmented
   unit: observation
 methods:
-- preset: cp_bootstrap_deletion_v2
+- preset: cp_subsample_deletion_v2
   id: cp
   posterior_draws: 512
   paths: 1

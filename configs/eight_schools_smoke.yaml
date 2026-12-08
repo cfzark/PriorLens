@@ -76,7 +76,8 @@ candidates:
   unit: school
   min_retained: 2
 methods:
-- preset: jones_subsample_deletion_v2
+- preset: jones_source_adaptation_v2
+  candidates: {values: [0, 1, 2], meaning: number_augmented, unit: school}
   paths: 2
   posterior_draws: 128
   quantile_grid_size: 128

@@ -47,18 +47,10 @@ candidates:
 methods:
 - preset: jones_source_faithful
   paths: 4
-- preset: cp_source_faithful
+- preset: cp_subsample_deletion_v2
   paths: 4
-  region: equal_tail
-- preset: cp_directional_ppd
-  paths: 4
-  region: equal_tail
-- preset: cp_source_faithful
-  id: cp_adequacy_fixed_delta
-  paths: 4
-  region: equal_tail
-  delta: 0.05
-  secondary: gap
+  region: central
+  candidates: {values: [0, 1, 2, 4], meaning: number_deleted, unit: observation}
 inference:
   backend: optimized
   posterior_reuse: none

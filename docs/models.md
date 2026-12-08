@@ -1,17 +1,17 @@
 # Model names, priors and presets
 
-Three names in a configuration serve different purposes:
+In an advanced manifest, three names serve different purposes:
 
 ```yaml
 model: {name: nig}
 methods:
-  - preset: lin_ppd_v1
+  - preset: cp_subsample_deletion_v2
     paths: 2
     posterior_draws: 512
 inference: {backend: optimized}
 ```
 
-Here `nig` selects the statistical model, `lin_ppd_v1` selects the EPSS
+Here `nig` selects the statistical model, `cp_subsample_deletion_v2` selects the EPSS
 construction, and `optimized` selects how its posteriors are computed.
 
 ## Built-in model names
@@ -31,8 +31,11 @@ construction, and `optimized` selects how its posteriors are computed.
 Each Binomial row counts as one EPSS unit. Use trials=1 and individual rows
 when the unit is an individual Bernoulli observation.
 
-All six built-ins also expose the density/coordinate and Stan interfaces used
+These six manifest models also expose the density/coordinate and Stan interfaces used
 by `importance` and `general` backends. `auto` selects their optimized provider.
+The separate Gaussian scale-prior comparison is available through the compact interface (see below). The public `epss` Lupus
+preset uses fixed Sobol IS at power 18 for every posterior fit, not the
+advanced Gauss–Hermite backend. Pre-data analytic curvature needs neither.
 
 ## Prior dictionaries
 
@@ -95,7 +98,7 @@ and the same inverse-Gamma v density, with fields kappa and eta. The built-in
 `jeffreys` label denotes density 1/v with respect to dmu dv.
 
 Targets use `mu` and `sigma2`, individually or jointly. Transformations include
-log variance and scaled raw variance. See examples/nig/ for five targets.
+log variance and scaled raw variance. The [Midge recipe](../examples/easy/realdata/midge.yaml) uses μ.
 
 ### eight_schools
 
@@ -118,7 +121,7 @@ mu~Normal(mu_mean,mu_sd²), independent of tau. The tau choices are:
 Population targets use `mu` and `tau`, including log(tau) and tau².
 A focal target uses `theta[k]` with a 1-based original-school index and matching
 `focal_unit_id`. R/W, Jones/CP and Clarke implement the fixed-observed-anchor
-focal protocol. Lin uses population targets. Versioned Morita Case2 uses
+focal protocol. Versioned Morita Case2 uses
 lognormal tau and population targets; its example is configs/morita_schools_smoke.yaml.
 
 ### lupus_logistic
@@ -133,30 +136,47 @@ priors:
 The coefficients have independent Student-t priors. Vector order is
 [beta0,beta1]; `scale` is the Student-t scale parameter. Supply preprocessed x.
 Metadata x_center and x_divisor defines raw-to-processed conversion
-(x_raw-x_center)/x_divisor and is used for raw-x prediction targets and Lin's
-design records.
+(x_raw-x_center)/x_divisor and is used for raw-x prediction targets.
 
 Targets include `beta0`, `beta1`, their joint pair, `p_x_0`, `p_x_0.5`,
 `p_x_1`, `p_x_1.5`, `p_x_2`, and `risk_difference` (p_x_2 minus p_x_0).
-The real-data tutorial uses the three coefficient targets. Joint PDF-HDR uses
+The public Lupus example matches the slope. Joint PDF-HDR uses
 affine coefficient coordinates; marginal coefficient examples use central regions.
 
 ## Model–method map
 
-| Model | R/W | Jones | CP | Lin | Versioned Morita |
+The Lin column below describes KL-based matching. The Jones and Morita columns include advanced presets. Public Lupus curvature uses the fixed predictor design.
+
+| Model | R/W | Jones | CP | Lin–KL | Versioned Morita |
 |---|---|---|---|---|---|
-| normal_known | Scalar | Source-faithful or adaptation | Scalar | PPD / plug-in | 2008 conjugate |
-| poisson_gamma | Scalar | Source-faithful or adaptation | Scalar | — | 2008 conjugate |
-| beta_binomial | Scalar | Source-faithful or adaptation | Scalar | — | 2008 conjugate |
-| nig | Scalar/joint | Adaptation | Scalar/joint | PPD / plug-in | Joint trace, NIG prior with kappa>2 |
-| eight_schools | Population/focal | Adaptation, population/focal | Population/focal | Population PPD / plug-in | Case2, lognormal tau |
-| lupus_logistic | Scalar/joint | Adaptation | Scalar/joint | PPD / plug-in | — |
+| normal_known | Scalar | Source-faithful or adaptation | Scalar | Analytic KL | 2008 conjugate |
+| poisson_gamma | Scalar | Source-faithful or adaptation | Scalar | Analytic KL | 2008 conjugate |
+| beta_binomial | Scalar | Source-faithful or adaptation | Scalar | Analytic KL | 2008 conjugate |
+| nig | Scalar/joint | Adaptation | Scalar/joint | — | Joint trace, NIG prior with kappa>2 |
+| eight_schools | Population/focal | Adaptation, population/focal | Population/focal | — | Case2, lognormal tau |
+| lupus_logistic | Scalar/joint | Adaptation | Scalar/joint | — | — |
 
 Clarke and generic curvature Morita use available target-density interfaces:
 Clarke requires a proper informative prior and candidate densities, while
 generic Morita takes an explicit epsilon_prior. KDE and exact-density variants
 are listed in their method pages. Moment-based losses additionally check the
 required target moments; candidate propriety is checked by the model.
+
+## Independent-scale comparison (Section 5.1)
+
+In the compact interface, `gaussian_scale` means iid Normal(mu,sigma²)
+observations with a **separate** Normal prior on mu, not the conditional
+Normal mean prior of `nig`. The default target is log(sigma/10); use
+`eight_schools` with the same `ig_epsilon` prior to match log(tau/10).
+These scale comparisons support scalar log-scale coverage, Wasserstein and
+bootstrap moment matching. They are not general joint IG targets.
+Supply the comparator explicitly, e.g. `baseline: {family: half_t, df: 4,
+scale: 1000}`. Both templates accept `mu_mean` and `mu_sd` (defaults 0 and
+25). A full deletion uses the actual prior distribution on log scale, not
+a finite approximation to the far right tail of a tiny-epsilon IG.
+For a Gaussian half-t baseline and at least two observations, an all-equal
+retained sample is inadmissible. Nested Gaussian bootstrap risk defaults
+to whole-path redraw. Set candidate grids explicitly to match a paper run.
 
 ## Custom model names
 

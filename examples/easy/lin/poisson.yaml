@@ -1,0 +1,10 @@
+# First observed dataset and first prior pair in the archived Poisson panel.
+# The statistical specification matches the panel; NumPy uses a different RNG.
+data: counts.json
+model: poisson_gamma
+method: lin
+interest: {family: gamma, shape: 0.5, rate: 0.1}
+baseline: {family: jeffreys}
+reps: 1000
+seed: 87112026
+lin_aggregation: select_then_average

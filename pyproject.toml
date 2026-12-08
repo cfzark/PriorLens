@@ -19,7 +19,12 @@ bridge = ["bridgestan>=2.6,<3"]
 priorlens = "priorlens.cli:main"
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["."]
+include = ["priorlens", "priorlens.*"]
+namespaces = false
 
 [tool.setuptools.package-data]
-prioreffect_v2 = ["stan/*.stan"]
+"priorlens.inference" = ["stan/*.stan"]
+
+[tool.setuptools.data-files]
+"share/priorlens/data" = ["data/midge.json", "data/eight_schools.json", "data/lupus.json"]

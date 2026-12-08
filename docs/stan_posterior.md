@@ -110,7 +110,7 @@ completion markers.
 ## Lupus data and scientific settings
 
 The JSON contains the same ordered 55 binary outcomes and processed covariates
-as examples/lupus/quick_matching.yaml. Patient frequencies are expanded into
+as the observed-data file `examples/lupus/data.json`. Patient frequencies are expanded into
 individual rows. The processing rule is x=(x_raw-0.509090909090909)/1.5334650799790488;
 it is applied before writing the JSON. Both coefficients remain estimated.
 

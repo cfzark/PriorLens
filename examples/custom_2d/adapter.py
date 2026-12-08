@@ -5,7 +5,7 @@ Input x is already processed. Its transformation is never re-estimated.
 """
 import numpy as np
 from scipy.stats import norm
-from prioreffect_v2.core import DefinitionError
+from priorlens.core import DefinitionError
 
 
 class UserRegression:
@@ -14,6 +14,10 @@ class UserRegression:
     dimension = 2
     unit = 'observation'
     stan_parameters = ['beta']
+    curvature_design_fields = ('x',)
+
+    def prior_mean(self,prior): return np.asarray(prior['loc'])
+    def draw_prior(self,prior,rng): return rng.normal(prior['loc'],prior['sd'])
 
     def __init__(self,sigma=1.):
         self.sigma=float(sigma)

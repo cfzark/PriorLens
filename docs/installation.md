@@ -8,9 +8,10 @@ source .venv/bin/activate
 python -m pip install .
 ```
 
-Use `pip install -e .` for editable development. The source checkout contains
-examples, tables and tools; the wheel contains the Python packages and built-in
-Stan source. NumPy 2 provides the trapezoidal integration API used by the kernels.
+Use `pip install -e .` for editable development. The checkout includes runnable
+examples and tools. The wheel includes the Python package, the built-in Stan
+source, and the three observed JSON datasets under `share/priorlens/data/` in
+the installation. It does not ship precomputed EPSS tables.
 
 ## Stan/NUTS
 
@@ -22,7 +23,7 @@ python -c "import cmdstanpy; cmdstanpy.install_cmdstan()"
 Select the installation with CMDSTAN or inference.cmdstan. Compiled models are
 cached under XDG_CACHE_HOME/priorlens, or the default user cache directory.
 Compilation uses a POSIX file lock. The package's Stan installation command
-above also applies to retained internal error messages mentioning the old name.
+above applies to both the public and advanced interfaces.
 
 ## Built-in models
 
@@ -30,11 +31,11 @@ PriorLens implements its kernels in Python, including the grouped lupus
 calculation in NumPy/SciPy. No local extension build is required. The optional
 Stan workflows are separate: executing a Stan model still uses its own toolchain.
 
-## Batch execution
+## Batch execution (advanced manifest specifications)
 
 ```bash
 sbatch --account=YOUR_ACCOUNT --cpus-per-task=1 --mem=4G --time=00:20:00 \
-  --export=ALL,SPEC=examples/nig/all_methods.yaml,OUTPUT=results/nig_batch \
+  --export=ALL,SPEC=configs/risk_components_smoke.yaml,OUTPUT=results/nig_batch \
   tools/run_slurm.sh
 ```
 
@@ -44,13 +45,13 @@ the planned numerical runtime when executing tasks.
 For task-level scheduling:
 
 ```bash
-priorlens plan --spec examples/nig/all_methods.yaml
-priorlens run-task-group --manifest results/nig_all/manifest.tsv --group-index 0 --group-size 10
-priorlens merge --root results/nig_all
+priorlens plan --spec configs/risk_components_smoke.yaml
+priorlens run-task-group --manifest results/fixtures/risk_components_smoke/manifest.tsv --group-index 0 --group-size 10
+priorlens merge --root results/fixtures/risk_components_smoke
 ```
 
 The group command executes one chunk; schedule the remaining group indices to
-cover the complete manifest before merging. Lin groups reuse all-target fits.
+cover the complete manifest before merging.
 Set OPENBLAS_NUM_THREADS=1 and OMP_NUM_THREADS=1 for independent serial workers.
 Use `run --resume` to continue a partially completed experiment.
 
