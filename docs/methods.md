@@ -41,7 +41,7 @@ Select the smaller scalar W2 or joint sliced W2 on each path, and average signed
 
 Reimherr-style matching uses nested bootstrap prefixes and posterior MSE about the baseline posterior target mean by default. Compare target risk at N to baseline risk at N+m. Wiesenfarth-style matching uses nested likelihood draws at a plug-in parameter and squared posterior-mean error. Compare baseline risk at N to target risk at N−m.
 
-For each candidate, aggregate risks across replications before selecting the size with the closest risks. Both the compact and manifest interfaces default to the median for `lupus_logistic` and the mean for other built-in models. Use [`risk_aggregation`](preset.md#risk_aggregation) to choose the summary explicitly. Exact ties prefer the smallest |m|, with opposing equal magnitudes reported as zero. See [implementation](../priorlens/methods/moment.py).
+For each candidate, summarize risks across replications before selecting the size with the closest risks. Both the compact and manifest interfaces default to the median for `lupus_logistic` and the mean otherwise. Set [`risk_aggregation`](preset.md#risk_aggregation) to override this choice. Exact ties prefer the smallest |m|, with opposing equal magnitudes reported as zero. See [implementation](../priorlens/methods/moment.py).
 
 ## Lin
 

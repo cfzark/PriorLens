@@ -82,3 +82,11 @@ The [YAML](examples/easy/regression/joint3.yaml) points to the [Stan model](exam
 - [General parameters](docs/general.md) covers custom Stan models and Python adapters.
 - [Installation](docs/installation.md) covers the Python environment and optional Stan backends.
 - [Architecture](docs/architecture.md) maps the implementation and advanced commands.
+
+## Citation
+
+If you use PriorLens, please cite the software version you used (see [CITATION.cff](CITATION.cff)). For the methods, cite:
+
+> Soham Das, Fangzhou Cao, and Yang Chen. *Measuring Prior Impact Through Effective Sample Size*. Unpublished manuscript.
+
+This is the public package (0.1.0). To reproduce the paper figures, use the separate paper snapshot (0.1.0+paper), which preserves the study-specific priors, candidate grids and random streams.

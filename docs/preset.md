@@ -129,8 +129,6 @@ Increasing distinct integers, or a dictionary keyed by method. Include zero exce
 
 Zero retained units means the prior alone, not a fitted posterior based on the original data. Automatic ranges exclude sizes known to be inadmissible or lacking a required moment, and exclude empty samples when the backend cannot verify them. Coverage must support the same size in both arms. Actual subset and path checks still apply. Explicit grids are validated, not silently shortened. See `result.attrs["settings"]["candidates"]` for the resolved grid and [method definitions](methods.md#candidate-grids) for signs and aggregation.
 
-The default grids for coverage, Wasserstein, moment and Lin have changed. To reproduce an earlier search, pass the original run's saved `candidates` explicitly. If many paths select a grid endpoint, check how the estimate changes over a wider admissible range.
-
 ### `reps`
 
 Number of paths or risk repetitions per prior setting. Default 100. Give one positive integer for every method or a list in method order. `posterior_draws` controls numerical comparison points separately.
