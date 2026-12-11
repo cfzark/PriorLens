@@ -11,6 +11,11 @@ from priorlens.matching.selection import BidirectionalSelector
 
 
 def matching(model, data, info, base, target, method, grid, provider, seed, bank=None, *, other_targets=(), numerical=None):
+    """Score the two arms on a supplied or generated path bank, then select within each path.
+
+    Used by Jones and manifest CP; the compact CP entry has its own paired-deletion
+    evaluator.
+    """
     from priorlens.matching.focal import validate_focal
     targets = (target, *other_targets)
     if other_targets and (method["name"] != "jones" or any(t.focal_unit_id for t in targets)

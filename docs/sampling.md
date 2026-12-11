@@ -12,4 +12,6 @@ One observed dataset is the unit of analysis. Internal replications are not inde
 
 Within a predictive path, responses can be dependent after integrating out the shared parameter. For models with design variables the prediction rule also specifies the design of a new unit; it does not follow from a posterior draw alone.
 
-For coverage and nested moment matching, `invalid_path_policy: redraw_whole_path` conditions the path bank on every required prefix being admissible across the grid. See the [defaults and audit records](../README.md#when-a-retained-sample-cannot-give-a-proper-posterior). A numerical failure is not evidence of an improper posterior.
+In the compact runner, [path setup](../priorlens/execution/compact_paths.py) pairs deletion permutations or nested risk banks across the complete grid. A worker that runs only a block of locations still checks admissibility against the full grid. For Jones, the shared inputs are random numbers: different target posteriors need not yield the same parameter or response.
+
+For coverage and nested moment matching, `invalid_path_policy: redraw_whole_path` conditions the path bank on every required prefix being admissible across the grid. See the [defaults and audit records](compact_api.md#when-a-retained-sample-cannot-give-a-proper-posterior). A numerical failure is not evidence of an improper posterior.

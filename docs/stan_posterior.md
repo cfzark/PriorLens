@@ -3,29 +3,11 @@
 The `priorlens posterior` command evaluates a prior pair and a prior-location
 grid on one observed dataset. Its model definition is a self-contained Stan
 file. A Python adapter, response generator and EPSS M-grid are unnecessary for
-this posterior-only workflow.
+this posterior-only workflow. For EPSS, use the [compact Stan interface](general_tutorial.md#compact-stan-experiments-without-a-python-adapter) instead: it has separate controls for posterior fitting and for generating hypothetical responses.
 
 The runnable example is [Lupus](../examples/lupus_stan/posterior.yaml); its
 [Stan model](../examples/lupus_stan/model.stan) and [JSON](../examples/lupus_stan/data.json)
-are shown and explained in the [README](../README.md).
-
-## Run the Lupus example
-
-With [CmdStan installed](installation.md#stannuts), run from the repository root:
-
-```bash
-priorlens posterior --spec examples/lupus_stan/posterior.yaml --output results/lupus_posterior
-```
-
-To use importance sampling with the same model, follow the
-[BridgeStan setup](installation.md#bridgestan-importance-sampling) and run:
-
-```bash
-priorlens posterior --spec examples/lupus_stan/posterior.yaml --backend importance --output results/lupus_posterior_is
-```
-
-Each run compiles the model in its output directory and reuses the build across
-the prior grid.
+are the inputs to the configuration below.
 
 ## Configuration
 

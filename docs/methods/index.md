@@ -1,6 +1,6 @@
 # Method presets
 
-For the six public method names use the [one-call guide](../../README.md). In the advanced manifest, a preset selects a method definition. model.name selects the likelihood and
+For the six public method names and their matching rules, see the [methods overview](../methods.md#candidate-grids). In the advanced manifest, a preset selects a method definition. model.name selects the likelihood and
 prior interface; inference.backend selects posterior computation. These three
 fields are independent configuration layers. See [model names](../models.md).
 
@@ -58,12 +58,13 @@ component overrides; resolved task files store the actual settings used.
 | R/W | Certified coordinate moments | Scalar/joint; mean or median raw-risk reduction |
 | Jones | PPFs or samples/weighted points, finite second moments | Scalar W2 / joint sliced W2 |
 | CP central | Quantiles/CDFs or weighted support | Scalar intervals / joint rectangles |
+| CP kNN-HDR (compact) | Continuous, full-dimensional comparison points | Scalar or joint; separate training, calibration and cross-coverage subsets |
 | CP PDF-HDR | Target density/kernel and posterior support | Targets with an available density in their own coordinates |
 | CP KDE-HDR | Nonsingular weighted support | Scalar/joint KDE regions |
 | Lin–KL | Baseline joint predictive generator and analytic KL; compact entry also offers kNN KL | Analytic: three scalar conjugates. Compact kNN: continuous scalar or full-dimensional joint targets with a predictive model. |
-| Clarke | Informative prior and candidate posterior densities | Density-supported targets, including specified focal protocol |
+| Clarke | Informative prior and candidate baseline posteriors | Analytic paper presets; compact full kNN KL for continuous targets with proper prior draws; advanced density-based comparisons include a specified focal protocol |
 | Morita | Epsilon prior and information construction | Version-specific model/prior/target combinations |
 
-All presets run through `priorlens run`. `risk-summary` additionally reports
+The named manifest presets above run through `priorlens run`; compact-only choices such as kNN KL/HDR use `priorlens epss`. `risk-summary` additionally reports
 paired mean/median R/W results from a shared raw-risk bank.
 The [method option catalog](../options.md) describes configurable components.

@@ -107,6 +107,10 @@ def weighted_quantile(values, probabilities, weights):
 
 @dataclass(frozen=True)
 class Coordinate:
+    """One natural parameter transformed and scaled for comparison.
+
+    For a log coordinate the result is log(x/reference)/scale.
+    """
     variable: str
     transform: str = "identity"
     scale: float = 1.0
@@ -160,6 +164,10 @@ class Coordinate:
 
 @dataclass(frozen=True)
 class TargetSpec:
+    """An ordered, nonempty set of distinct model coordinates.
+
+    One coordinate defines a marginal target; several define one joint target.
+    """
     id: str
     coordinates: tuple[Coordinate, ...]
     focal_unit_id: str | None = None
@@ -175,6 +183,7 @@ class TargetSpec:
         return cls(str(d["id"]), tuple(Coordinate(**c) for c in d["coordinates"]), d.get("focal_unit_id"))
 
     def values(self, draws):
+        """Project aligned joint draws to a (draw, coordinate) matrix in target order."""
         return np.column_stack([c.forward(draws[c.variable]) for c in self.coordinates])
 
     @property
@@ -184,7 +193,12 @@ class TargetSpec:
 
 @dataclass
 class Measure:
-    """A target probability measure; integration weights are not density ranks."""
+    """A target distribution represented by points and normalized integration weights.
+
+    Columns follow the target coordinates. Optional CDF, PPF and density
+    functions describe this same target, not the full parameter vector.
+    Integration weights measure probability mass; they are not density ranks.
+    """
     values: np.ndarray
     weights: np.ndarray
     logpdf: Callable | None = None
@@ -225,6 +239,11 @@ class Measure:
 
 @dataclass
 class Posterior:
+    """A fitted full-model posterior.
+
+    Subclasses supply joint draws or specialized target measures; projecting to a
+    marginal does not refit the model.
+    """
     model: Any
     data: dict
     prior: dict

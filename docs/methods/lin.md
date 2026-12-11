@@ -1,6 +1,8 @@
 # Lin: one-sided fresh-data matching
 
-## Paper implementation: KL-based posterior matching
+## KL-based posterior matching
+
+[Lin matching](../../priorlens/methods/lin_kl.py) builds one loss matrix (paths × signed candidates). Both aggregation orders below use that same matrix. The analytic route shares [scalar conjugate updates](../../priorlens/models/scalar_conjugacy.py) with CP; the kNN route shares the [KL estimator](../../priorlens/matching/neighbors.py) with Clarke, not Clarke's candidate data.
 
 `method="lin"` (manifest preset: `lin_kl_predictive`) uses analytic KL for
 normal-known, Poisson–Gamma, and beta–binomial models. Fix the observed

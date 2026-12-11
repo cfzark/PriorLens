@@ -1,43 +1,6 @@
-# Using `epss()`
+# Worked examples for `epss()`
 
-Start with the [quick start](../README.md#quick-start) for your first estimate. This guide covers the compact Python, CLI and YAML interface for one observed dataset. For experiments that need a task manifest, use the [advanced configuration guide](configuration.md). Run paths in code blocks from the repository root.
-
-## Common arguments
-
-In Python, pass an observation mapping such as `{"y": [0.2, 0.7, 1.4]}`, a JSON file path, or a compact YAML file via `config=`. Explicit keyword arguments override YAML values. File paths inside the YAML are relative to the YAML file.
-
-| Python / YAML key | What it controls |
-|---|---|
-| `model`, `method` | Choose a model preset and one method or a list of methods. For example, `model="normal_known", method=["coverage", "wasserstein"]` compares two methods on the same data. |
-| `interest`, `baseline` | Supply the target and baseline priors explicitly, or use the [model presets](#built-in-models). |
-| `target`, `targets` | Use `target="mu"` for one marginal, a list of parameter names for one joint target, or `targets` for [several separate comparisons](#match-marginals-and-a-joint-target-in-one-call). |
-| `location`, `location_grid`, `field` | Decide **which prior settings** to evaluate. `location=0` gives one setting, `location=(-2, 2)` gives a range, and `location_grid=[-1, 0, 1]` gives exactly three settings. Use `field` to choose the prior parameter to vary when supplying a prior template. |
-| `candidates` | Decide **which sample-size changes** each method may select. For CP, `[0, 1, 2, 3]` tries deleting zero to three observations. The meaning of a candidate depends on the [method](#pick-a-method-not-a-variant). |
-| `reps`, `seed` | Set **how many paths or risk replications** to run at each prior setting, and the seed for the random inputs. With multiple methods, a list of `reps` follows method order. |
-| `output`, `details` | Save to a fresh output directory. Use `details="paths"` or `details="candidates"` to keep [the matching evidence](#keep-the-evidence-behind-an-epss-estimate). |
-
-## Read the result
-
-`epss()` returns a pandas DataFrame with one row per method, target and prior setting. The [Gaussian quick start](../README.md#quick-start) returns this row (loss rounded):
-
-| method | target | location | epss | mean_min_loss |
-|---|---|---:|---:|---:|
-| Coverage-based matching | mu | 0.0 | +4.7 | 0.000255 |
-
-`target` is the posterior quantity being matched. `location` is the prior setting used for this comparison. Here, an EPSS of `+4.7` means that the signed numbers of observations selected by coverage matching averaged to +4.7, with the positive direction retaining fewer observations under the target prior.
-
-For CP, `mean_min_loss` is the average of the minimum coverage losses across paths. Use it to see how close the selected matches were. An EPSS near zero can also result from positive and negative selections cancelling. The reported loss uses the method's own scale.
-
-`result.attrs["settings"]` records the resolved settings. To retrieve the settings or save a copy with the result:
-
-```python
-# After running the quick start
-settings = result.attrs["settings"]
-
-# To write epss.csv and settings.json in a new directory
-result = epss({"y": y.tolist()}, model="normal_known", method="coverage",
-              location=0, seed=42, output="gaussian-run")
-```
+Start with the [quick start](../README.md) for your first estimate. For option definitions, use [Preset parameters](preset.md) or [General parameters](general.md). This page collects worked examples and explains how to read the saved output. Run paths in code blocks from the repository root.
 
 ## Gaussian mean in one line
 
@@ -70,17 +33,6 @@ and 1,000 bootstrap replications **at each** prior setting. Use
 no interpolation or sorting. The CLI equivalents are `--reps 500 500 1000`
 and `--location-grid 1.80 1.90 2.30`. A legacy two-value `location` is
 still a range; an explicit two-point `location_grid` is exactly two analyses.
-
-For a Section 5 replay, pass the **matching dataset** and `paper_rep`
-(`-1` for observed data, otherwise its zero-based simulation ID).
-This sets the archived method-specific random streams and candidate grids;
-you need not look up individual seeds. Different priors share the same path
-random inputs where the production design pairs them. This is not a data
-generator: specify the paper's prior pair, targets, locations and path budgets.
-A shorter candidate list or fewer paths can be used for a spot check.
-The compact interface uses the production 64-bit seed scheme by default.
-For pre-change compact runs outside paper mode, the previous scheme is
-available as `seed_scheme="sha256_32_v1"`.
 
 `posterior_draws=4096` (CLI: `--posterior-draws 4096`) controls the number
 of sampled posterior points used to compare targets, for example the Midge
@@ -212,22 +164,7 @@ The adapter supplies log densities and simulates hypothetical data; PriorLens
 computes the derivatives. No posterior fit or Stan compilation is needed.
 See the [curvature adapter contract](methods/morita.md#custom-models-in-the-public-epss-interface).
 
-## Pick a method, not a variant
-
-| Key | Paper name | Rule |
-|---|---|---|
-| `coverage` (default) | Coverage-based matching | Two-arm deletion without replacement; same retained subset, central 95% regions, uncapped reciprocal-coverage loss. Select on each path, then average. |
-| `wasserstein` | Wasserstein-based matching | Jones: both arms retain the observations. One target-posterior parameter per path; fresh conditional data for every size and arm. Select per path and average. Joint targets use sliced Wasserstein distance. |
-| `moment` | Moment-based matching | Reimherr-style bootstrap and posterior MSE about the baseline posterior mean. Aggregate risks before selecting (mean, or median for lupus). |
-| `curvature` | Pre-data curvature matching | Morita-style local information relative to a diffuse version of the target prior; the posterior-matching baseline and observed responses do not enter the comparison. |
-| `clarke` | KL-based prior matching | Enumerate observed-row multisets with replacement. Analytic paper presets; opt-in full kNN KL for continuous targets, with a fit-count guard. |
-| `lin` | KL-based posterior matching | Fresh nested baseline-predictive samples; minimize baseline-to-target KL on each path, then average signed selections. Analytic for the three scalar conjugates; opt-in kNN for continuous targets. |
-
-Across prior locations, Wasserstein matching pairs the random inputs, not the
-posterior parameters or future responses. Both moment styles use nested sample
-sizes: each replication supplies one sequence, and each size uses its prefix.
-Moment-risk and Lin KL ties choose the smallest absolute EPSS; if both
-signs remain tied, report zero, even if zero itself is not a minimizer.
+## Examples of method-specific options
 
 For `moment`, use the default Reimherr setup or select
 `moment_style="wiesenfarth"` for likelihood sampling, squared error of the
@@ -253,30 +190,6 @@ kNN requires continuous, full-dimensional targets, not atoms or singular joint t
 [KL limitations](methods/lin.md) and [HDR calibration rule](methods/cp.md).
 For Clarke, see the [paper choices and reproduction command](methods/clarke.md).
 For manifest jobs and Stan posterior fits see [installation and execution](installation.md).
-
-## Built-in models
-
-| Model | JSON fields | Default target; prior quantity varied |
-|---|---|---|
-| `normal_known` | y | Mean; normal prior mean (known SD 1; change with `model_options={"sigma":2}`) |
-| `beta_binomial` | y | Success probability; beta mean at fixed concentration (Beta(3,3) vs uniform; one trial per row unless `trials` is set in model_options) |
-| `poisson_gamma` | y | Rate; gamma mean at fixed rate (shape 4, rate 2 vs flat) |
-| `nig` | y | Mean; Midge prior location (conditional mean variance equals observation variance, IG(0.5,0.005) vs reference baseline) |
-| `gaussian_scale` | y | Log observation SD; independent Normal mean prior and IG(epsilon,epsilon) on variance vs half-t on SD |
-| `eight_schools` | y, s | Log heterogeneity, log(tau/10); half-t4 **scale** vs baseline scale 25, not a location shift |
-| `lupus_logistic` | y, x | Slope; t7 slope location (scale 2.5 vs baseline scale 1000) |
-
-Use `interest` and `baseline` to supply explicit [prior parameters](models.md).
-The presets support the observed-data matching families when the required posteriors
-and moments exist. Curvature is registered for the three scalar conjugates and
-logistic coefficients; NIG requires a joint target and finite variance for the
-variance parameter (not the Midge default). No pre-data curvature rule is
-assumed for Eight Schools. **A Python adapter is not required for ordinary
-independent-row Stan regressions.** In the compact entry, predictive methods
-resample whole predictor rows with replacement and take the new responses
-from Stan's `generated quantities` vector `y_rep`. CP deletion and Clarke
-do not need that vector. For details, including the moment declaration for
-Jones and the explicit weak prior for Morita, see the [Stan row contract](general_tutorial.md#compact-stan-experiments-without-a-python-adapter).
 
 ## Configure once, run once
 
@@ -534,7 +447,3 @@ evaluate them. For R/W the limit is on the implied data size (baseline
 An impossible candidate is not fixed by retrying. A trusted Python adapter can
 define its own [mathematical rejection condition](general_tutorial.md#custom-whole-path-rejection);
 a Stan density alone does not establish propriety.
-
-**Notebook:** [Three conjugate models, one EPSS interface](../notebooks/conjugate_epss.ipynb).
-If needed, install the teaching extra with `python -m pip install '.[teaching]'`,
-then run `jupyter lab notebooks/conjugate_epss.ipynb` from this directory.

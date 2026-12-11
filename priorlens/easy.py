@@ -6,7 +6,18 @@ from priorlens.execution.compact import _run
 
 
 def epss(data=None, *, config=None, **options):
-    """Return a DataFrame. YAML paths are relative to the YAML, not the shell."""
+    """Estimate EPSS for one observed dataset across the requested methods and priors.
+
+    Pass a data mapping or JSON path, or supply a compact YAML via `config`.
+    Paths written in YAML are relative to that file. Explicit keyword options
+    override YAML. `target` names one marginal or one joint target;
+    `location_grid` lists exact prior settings, not candidate sample sizes.
+
+    Return a pandas DataFrame with one row per method, target and prior
+    setting. Resolved settings are available in `frame.attrs["settings"]`.
+    Use a fresh `output` directory and `details="candidates"` to keep the
+    evidence behind selections. This is not the advanced manifest runner.
+    """
     settings = {}
     if config:
         path = Path(config).resolve()

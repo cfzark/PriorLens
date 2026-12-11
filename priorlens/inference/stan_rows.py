@@ -23,6 +23,7 @@ def nuts_controls(options):
 
 
 class StanRows:
+    """Fit the same fixed-dimensional Stan parameterization on aligned row subsets. Return target measures from checked IS or NUTS; deletion needs no response generator."""
     name = "stan"
 
     def __init__(self, source, data, rows, stack, *, sobol_power=12, nuts=None):

@@ -8,7 +8,13 @@ def prepare_paths(key, model, impl, data, baseline, interests, group, moment, gr
         reps, seed, geometry_rep, ig_paper_rep, lupus_paper_rep,
         invalid_path_policy, max_path_redraws, bootstrap_orders,
         bootstrap_stream, shared_provider, audit):
-    """Build admissibility gates and shared path banks before iterating over prior locations."""
+    """Prepare paths once per method, before visiting the individual prior locations.
+
+    Return (deletion permutations, admissibility gate). CP uses the same
+    retained subset in both arms; nested moment sampling uses the gate's
+    risk bank. Unused components are None. A configured whole-path redraw
+    replaces the sequence for every affected candidate and prior together.
+    """
     orders = gate = None
     if key in {"coverage","moment"}:
         legacy = key=="moment" and moment.get("risk_invalid_policy")=="redraw_baseline_proper"

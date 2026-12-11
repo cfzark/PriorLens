@@ -62,9 +62,11 @@ class PublicReleaseTests(unittest.TestCase):
                     self.assertEqual(float(row.epss.iloc[0]),value['epss']);matched+=1
             self.assertEqual(matched,10)
 
-    def test_portable_source_and_table_hashes(self):
-        for name,meta in json.loads((ROOT/'source_map.json').read_text())['files'].items():
-            self.assertEqual(hashlib.sha256((ROOT/name).read_bytes()).hexdigest(),meta['release_sha256'])
+    def test_released_runtime_hashes_and_observed_inputs(self):
+        files=json.loads((ROOT/'release_manifest.json').read_text())['files']
+        for path in (ROOT/'priorlens').rglob('*.py'):
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
+                             files[path.relative_to(ROOT).as_posix()])
         for name, example in (("midge","nig"),("eight_schools","eight_schools"),("lupus","lupus")):
             self.assertEqual(json.loads((ROOT/"data"/(name+".json")).read_text()),
                              json.loads((ROOT/"examples"/example/"data.json").read_text()))

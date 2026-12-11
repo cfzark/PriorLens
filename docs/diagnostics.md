@@ -2,7 +2,7 @@
 
 ## Public `epss` output
 
-A successful run with an output directory writes `epss.csv` and `settings.json`. Optional `details: paths` and `details: candidates` add compressed archives. CP candidate rows include both reciprocal coverages. R/W reduce risks before selecting, so they have no per-path winning m. Read the [archive columns and redraw diagnostics](../README.md#keep-the-evidence-behind-an-epss-estimate) before reselecting. These files describe one observed dataset, not between-dataset uncertainty.
+A successful run with an output directory writes `epss.csv` and `settings.json`. Optional `details: paths` and `details: candidates` add compressed archives. CP candidate rows include both reciprocal coverages. R/W reduce risks before selecting, so they have no per-path winning m. Read the [archive columns and redraw diagnostics](compact_api.md#keep-the-evidence-behind-an-epss-estimate) before reselecting. These files describe one observed dataset, not between-dataset uncertainty. A CP split tie can give `best_m=0` with `best_abs_m>0`: zero is the signed contribution, not the location of the attained minimum. `settings.json` records baseline support and path admissibility separately. For an unchecked custom Stan posterior, successful fits do not upgrade `posterior_propriety` from `not verified`.
 
 ## Advanced manifest output
 
@@ -29,9 +29,10 @@ reductions in its own output directory.
 | Field / status | Meaning |
 |---|---|
 | matched | A candidate was selected |
-| unmatched | The CP absolute-adequacy rule had no eligible candidate |
+| unmatched | No eligible match under the applicable advanced rule; for CP with an adequacy gate no candidate passed the gate. Not the compact default. |
 | inadmissible | A requested posterior is improper |
 | undefined_moment | A loss requires a moment that does not exist |
+| uncertified_moment | The method requires a moment whose existence could not be certified; this does not establish nonexistence |
 | numerical_failure | The posterior or loss calculation failed its numerical checks |
 | boundary_rate | Fraction of selections on the candidate boundary |
 | match_rate | Fraction of paths satisfying the selection rule |

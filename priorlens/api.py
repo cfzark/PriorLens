@@ -4,10 +4,12 @@ from priorlens.execution.experiments import load_spec, resolved_tasks, prepare, 
 
 
 def validate(spec):
+    """Resolve an advanced manifest into task definitions without fitting posteriors."""
     return resolved_tasks(load_spec(spec))
 
 
 def run(spec, output=None, resume=False):
+    """Prepare, execute and merge an advanced manifest; resume only a compatible run."""
     settings = load_spec(spec)
     return run_settings(settings, output, resume)
 

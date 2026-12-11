@@ -12,6 +12,13 @@ from priorlens.core import DefinitionError, NumericalFailure, weighted_quantile
 
 @dataclass(frozen=True)
 class Wasserstein:
+    """Compare two posterior measures on the requested target coordinates.
+
+    For a scalar target, compare quantiles; for a joint target, compare
+    one-dimensional projections. This computes a discrepancy for one pair,
+    not a signed sample size or an average over predictive paths.
+    """
+
     order: int = 2
     grid_size: int = 2000
     projections: int = 32
@@ -103,6 +110,13 @@ def coverage_terms(cp1, cp2, nominal=.95, family="historical", gap_weight=1., ca
 
 @dataclass(frozen=True)
 class Coverage:
+    """Score a posterior pair using reciprocal credible-region probabilities.
+
+    Each probability is evaluated under one posterior using the other
+    posterior's region. The region rule and nominal levels determine the
+    comparison; deletion paths and signed selection are handled separately.
+    """
+
     alphas: tuple = (.05,)
     region: str = "equal_tail"
     gap_weight: float = 1.

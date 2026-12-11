@@ -3,10 +3,15 @@
 Posterior inference represents the distribution given a dataset and a prior.
 Pseudo-data generation is configured separately in [sampling](sampling.md).
 
-For a model written only in Stan, use the [posterior command](stan_posterior.md).
-Its general backend uses NUTS; its importance backend uses BridgeStan density
-and transformation interfaces. The table below describes the existing EPSS
-posterior providers, including their built-in and Python-adapter inputs.
+Choose the command first; backend names and defaults belong to that interface.
+
+| Interface | Posterior computation |
+|---|---|
+| `epss`, built-in model | Preset-specific fit. Scalar conjugates have analytic updates; Section 5 scale targets use quadrature. Compact Lupus posterior matching uses fixed IS with 2^18 Sobol points, not logistic GH. |
+| `epss`, custom Stan without an adapter | BridgeStan IS by default; select CmdStan NUTS with `stan_backend="nuts"`. Coverage alone under NUTS does not require BridgeStan. Other methods also need BridgeStan for model operations, not for a fallback posterior fit. See [custom Stan](general_tutorial.md#compact-stan-experiments-without-a-python-adapter). |
+| `posterior`, Stan only | Fits baseline and interest posteriors; does not calculate EPSS. The [posterior-only schema](stan_posterior.md) uses `general` (NUTS) or `importance` (IS). |
+
+The table and defaults below refer to **advanced EPSS manifest providers** (`priorlens run`), not compact sampler options.
 
 | Backend | Calculation | Interface |
 |---|---|---|
@@ -51,7 +56,7 @@ quantities used by the EPSS objective.
 
 ## NUTS
 
-Defaults: four chains, 1000 warmup and 1000 sampling iterations per chain,
+For the advanced general provider: four chains, 1000 warmup and 1000 sampling iterations per chain,
 R-hat<=1.01, bulk/tail ESS>=400 and zero divergences. A second attempt uses
 adapt_delta=.99 and maximum tree depth15, keeping iteration counts and seed.
 
@@ -59,8 +64,7 @@ adapt_delta=.99 and maximum tree depth15, keeping iteration counts and seed.
 
 Ordinary IS/GH targets retain the complete weighted cloud. NUTS supplies
 equal-weight chain draws. Analytic scalar targets expose CDF/PPF functions;
-analytic joint targets use posterior_draws. Lin's joint targets use common
-resampled natural-coordinate points across targets.
+sampled analytic joint targets use posterior_draws. Compact Lin kNN projects the baseline fit to the declared target and reuses that comparison cloud across target priors.
 
 posterior_reuse: importance reweights an anchor posterior in the same parameter
 space. If its checks fail, the selected backend refits and records the fallback.

@@ -25,35 +25,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m priorlens epss --help
 ```
 
-On Windows, use `.\.venv\Scripts\python.exe` to run a Python example file.
-
-### Optional Stan setup
-
-The [quick start](#quick-start) and built-in models run with the base install.
-For a custom Stan model, set up a C++ compiler and GNU Make using the
-[toolchain instructions](docs/installation.md#stan-toolchain). On Windows,
-we recommend using WSL and creating the virtual environment there.
-
-**BridgeStan for importance sampling** (used in the regression example below)
-
-```bash
-python -m pip install ".[bridge]"
-python -c "from bridgestan.compile import get_bridgestan_path; print(get_bridgestan_path())"
-```
-
-The path check downloads the BridgeStan source if needed. The example compiles
-the Stan model on its first run.
-
-**CmdStan for NUTS**
-
-```bash
-python -m pip install ".[stan]"
-python -c "import cmdstanpy; cmdstanpy.install_cmdstan()"
-python -c "import cmdstanpy; print(cmdstanpy.cmdstan_path())"
-```
-
-The [installation guide](docs/installation.md#stan-toolchain) covers existing
-Stan installations and workflows that use both backends.
+Use the PowerShell interpreter above for the built-in `epss()` examples. For the advanced task runner or custom Stan, see [Windows limitations](docs/installation.md#windows-limitations).
 
 ## Quick start
 
@@ -80,7 +52,7 @@ Try changing one option at a time:
 
 The same function takes a YAML file. This cubic Gaussian regression example computes **one joint EPSS** for the intercept, linear and cubic coefficients. The quadratic coefficient remains in the fitted model.
 
-After the [BridgeStan setup](#optional-stan-setup), run this from the repository root:
+After the [BridgeStan setup](docs/installation.md#bridgestan-importance-sampling), run this from the repository root:
 
 ```python
 from priorlens import epss
@@ -93,7 +65,8 @@ The [YAML](examples/easy/regression/joint3.yaml) points to the [Stan model](exam
 
 ## Documentation
 
-- **[Using `epss()`](docs/compact_api.md)** covers inputs, common arguments, outputs, and Python, CLI and YAML examples.
-- [Matching methods](docs/methods/index.md) and [model presets](docs/models.md) explain what each method measures and which priors and targets you can use.
-- [Real-data examples](docs/cases.md) walk through Midge, Eight Schools and Lupus.
-- [Documentation index](docs/README.md) covers installation, diagnostics, and advanced workflows.
+- [Methods](docs/methods.md) explains what each EPSS method measures.
+- [Preset parameters](docs/preset.md) covers built-in models and options shared by both modes.
+- [General parameters](docs/general.md) covers custom Stan models and Python adapters.
+- [Installation](docs/installation.md) covers the Python environment and optional Stan backends.
+- [Documentation index](docs/README.md) links to worked examples and developer notes.

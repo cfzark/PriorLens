@@ -29,6 +29,10 @@ PRESETS = {
 PRESETS["cp_subsample_deletion_v2"] = {"name": "cp", "scheme": "subsample_deletion", "tie": "symmetric"}
 
 def resolve_method(spec):
+    """Expand and validate an advanced preset without fitting a model.
+
+    The public compact method keys are resolved separately.
+    """
     spec = {"preset": spec} if isinstance(spec, str) else dict(spec)
     preset = spec.get("preset")
     if preset not in PRESETS:
@@ -94,6 +98,11 @@ def resolve_method(spec):
 
 def run_method(model, data, info, base, target, method, grid, settings, seed, *, seed_scheme="sha256_32_v1", provider=None,
                replication_id=0, shared_targets=None):
+    """Execute a resolved manifest cell and return summary, candidate rows, selections and fit diagnostics.
+
+    Preserve defined failure statuses rather than interpreting failures as poor
+    matches.
+    """
     if provider is None:
         provider = PosteriorProvider(model, settings)
     elif provider.model.name != model.name or provider.settings != settings or getattr(provider.model, "options", None) != getattr(model, "options", None):

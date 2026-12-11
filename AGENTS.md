@@ -1,12 +1,12 @@
 # Contributor and agent instructions
 
-Read README.md, description.md, docs/models.md, docs/methods/index.md and the
-relevant method page before editing. Keep the package portable and standalone.
+Read README.md, docs/methods.md and the relevant parameter guide in
+docs/preset.md or docs/general.md before editing. Keep the package portable and standalone.
 
 - Preserve statistical definitions, target scales, data laws, seeds, candidate
   grids and ties unless a requested change explicitly covers them.
-- Reuse the numerical kernels through adapters. Record kernel changes in
-  source_map.json and compare full curves and selections in paired tests.
+- Reuse numerical kernels through adapters. For kernel changes, compare full
+  curves and selections in paired tests. The release inventory covers runtime sources.
 - Keep region/sampler/risk variants explicit. Describe bivariate Jones as sliced W2.
 - Preserve every failed-path record and distinguish numerical failure from
   the CP unmatched outcome.

@@ -13,6 +13,8 @@ candidate posterior information to the original prior information.
 | morita_curvature_v2 | Numerical log-density curvature | Density-supported target and explicit epsilon_prior |
 | morita_2012_case2_schools_mc_v2 | Expected determinant of posterior precision | Schools population targets, lognormal tau, optimized backend |
 
+The table uses **manifest preset names**. In the compact interface the public key is `curvature`. For a general Stan model the caller supplies the weak prior explicitly; the compact Eight Schools model does not implicitly select the Case 2 manifest preset.
+
 ## Conjugate entries
 
 For variance inflation c=epsilon_c>1, scalar results are:

@@ -1,5 +1,7 @@
 # Reimherr and Wiesenfarth
 
+Implementation: [risk matching and compact reduction](../../priorlens/methods/moment.py), [sampling and reference rules](../../priorlens/matching/risk_components.py), and [signed tie selection](../../priorlens/matching/risk_selection.py). A saved replication is one contribution to a risk estimate, not one signed EPSS estimate.
+
 For target Z=T(theta), reference z*=E_b[Z|X], posterior mean a(D) and
 covariance V(D), the available losses are:
 

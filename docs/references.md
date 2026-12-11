@@ -7,7 +7,7 @@ pages. Bibliographic entries below follow the project manuscript.
   Prior Impact*. Bayesian Analysis 17(3), 737–764.
 - Reimherr, M., Meng, X.-L., and Nicolae, D. L. (2014). *Being an Informed
   Bayesian: Assessing Prior Informativeness and Prior Likelihood Conflict*.
-  arXiv:1406.5958. This is the preprint citation retained in the manuscript.
+  arXiv:1406.5958. Preprint version of the risk-matching work.
 - Wiesenfarth, M., and Calderazzo, S. (2020). *Quantification of Prior Impact
   in Terms of Effective Current Sample Size*. Biometrics 76(1), 326–336.
 - Clarke, B. (1996). *Implications of Reference Priors for Prior Information
@@ -21,7 +21,7 @@ pages. Bibliographic entries below follow the project manuscript.
   Sample Size*. Journal of Biopharmaceutical Statistics 22(5), 1005–1021.
   DOI: 10.1080/10543406.2011.592238.
 
-CP and Lin are project methods; their pages give the implemented definitions.
+[Coverage matching](methods/cp.md) is the project’s paired-deletion method. [KL-based posterior matching](methods/lin.md) adapts the virtual-data comparison of Lin et al. (2007); its baseline predictive sampler and aggregation choices describe the implementation here.
 
 NIG data are the nine midge measurements used in the project; Eight Schools is
 the familiar eight-school treatment-effect summary example; Lupus is the

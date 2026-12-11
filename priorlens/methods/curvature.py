@@ -33,7 +33,13 @@ def _stencil(anchor, columns, scales, step):
 
 
 def predictive_curve(model, data, prior, epsilon, target, grid, reps, seed, step=None):
-    """One draw from the target prior per path; expectation before matching."""
+    """Estimate expected prior-predictive curvature before choosing a sample size.
+
+    Generate at a full target-prior draw, but evaluate curvature at the fixed
+    full prior mean. Only the selected coordinate block enters the trace;
+    nuisance coordinates are held fixed, not integrated out. The epsilon
+    prior is distinct from a posterior-matching baseline.
+    """
     for name in ("prior_mean", "draw_prior", "curvature_design_fields"):
         if not hasattr(model, name):
             raise ValueError(f"Custom curvature requires adapter.{name}")

@@ -17,7 +17,7 @@ construction, and `optimized` selects how its posteriors are computed.
 ## Built-in model names
 
 These families specify the underlying kernels. The compact public entry adds
-[baseline-only support defaults](../README.md#default-support-for-known-improper-baselines)
+[baseline-only support defaults](compact_api.md#default-support-for-known-improper-baselines)
 for the known improper cases; paper reproduction and advanced manifests do not.
 
 | model.name | Likelihood | Natural parameters | Data | EPSS unit | Optimized posterior |
@@ -183,6 +183,10 @@ a finite approximation to the far right tail of a tiny-epsilon IG.
 For a Gaussian half-t baseline and at least two observations, an all-equal
 retained sample is inadmissible. Nested Gaussian bootstrap risk defaults
 to whole-path redraw. Set candidate grids explicitly to match a paper run.
+
+## From a prior to a fitted posterior
+
+For the three scalar conjugates, the [unbounded updates](../priorlens/models/scalar_conjugacy.py) take sample size and sufficient statistics. A bounded baseline is a different prior: supported methods use a bounded law rather than clipping draws from the unbounded update. See [which baselines are automatically bounded](compact_api.md#default-support-for-known-improper-baselines). Section 5 reproduction keeps the published prior supports.
 
 ## Custom model names
 

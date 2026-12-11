@@ -15,6 +15,10 @@ def _vector(value, size, name):
 
 
 def moment_options(style, model, target, reference, sampling, loss, varying_side, theta_star):
+    """Translate the public risk style and overrides into a manifest risk rule.
+
+    The varying side determines whether the candidate sample has N+m or N−m rows.
+    """
     rh = style == "reimherr"
     defaults = ("bootstrap", "posterior_mse", "baseline") if rh else ("likelihood", "squared_mean", "target")
     sampling, loss, side = (d if v is None else v for d, v in zip(defaults, (sampling, loss, varying_side)))
@@ -191,7 +195,12 @@ def risk_matching(model, data, info, base, target, method, grid, provider, seed,
 
 
 def estimate(impl, data, info, baseline, target, grid, reps, seed, moment, provider, detail, gate):
-    """Run compact moment matching and archive the same banks used for reduction."""
+    """Compute one compact moment cell using the resolved risk law.
+
+    Reduce risks across replications before selecting the signed offset:
+    median for the compact Lupus model, mean otherwise. When requested,
+    archive fixed and candidate risks, not fictitious pathwise optima.
+    """
     from priorlens.methods.registry import resolve_method
     spec = resolve_method(dict(moment, risk_reps=reps, risk_data_seed=seed))
     rule = spec["preset"]

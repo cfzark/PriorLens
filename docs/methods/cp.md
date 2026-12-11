@@ -3,7 +3,11 @@
 For posterior distributions P,Q and their nominal-c regions R_P,R_Q, define
 c1=P(R_Q), c2=Q(R_P), c=1-alpha. CP compares these cross-posterior probabilities.
 
-## Regions
+## Choosing a region
+
+For `epss()`, use `cp_region="central"` (default) or `"knn_hdr"`. The [deletion evaluator](../../priorlens/methods/coverage.py) uses the same paired subsets, [coverage loss](../../priorlens/matching/losses.py) and signed selection rule for both. Choosing an HDR does not switch the public method to bootstrap or predictive sampling.
+
+The table below lists **advanced manifest** region names. Do not pass `pdf_hdr`, `kde` or `exact_density` as compact `cp_region` values.
 
 | region | Definition | Input |
 |---|---|---|

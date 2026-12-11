@@ -5,7 +5,11 @@ from priorlens.presets import candidate_grid
 def resolve_replay(model, methods, interest, paper_rep, ig_paper_rep, lupus_paper_rep,
         method_seeds, bootstrap_orders, seed, bootstrap_stream,
         invalid_path_policy, school_batch):
-    """Resolve Section 5 streams and path conventions without generating data."""
+    """Resolve Section 5 replication IDs, seeds and path-policy overrides.
+
+    The caller must still supply the matching observed or simulated dataset; this
+    function does not generate observations.
+    """
     geometry_rep=None
     if paper_rep is not None:
         if (type(paper_rep) is not int or not -1<=paper_rep<50 or method_seeds or bootstrap_orders is not None

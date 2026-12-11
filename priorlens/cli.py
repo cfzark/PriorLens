@@ -31,7 +31,7 @@ def main():
         from priorlens.execution.cli import main as kernel_cli
         return kernel_cli()
     p = argparse.ArgumentParser(description="Estimate the effective prior sample size for your data.",
-        epilog="Start with: priorlens epss --help. Advanced research commands are documented in docs/installation.md.")
+        epilog="Start with: priorlens epss --help. Advanced research commands are documented in docs/architecture.md.")
     sub = p.add_subparsers(dest='command', required=True, metavar="COMMAND")
     easy = sub.add_parser("epss", help="Compare priors on one observed dataset")
     easy.add_argument("data", nargs="?")

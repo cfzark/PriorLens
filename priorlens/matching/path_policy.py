@@ -7,6 +7,12 @@ from priorlens.matching.risk_components import RiskDatasetBank
 
 
 class PathPolicy:
+    """Check the required subset sizes and priors across a compact analysis grid.
+
+    A mathematical inadmissibility may trigger a configured whole-path
+    redraw; numerical failures are not rejection criteria. The caller-owned
+    audit records the conditioning rule and rejected proposals.
+    """
     def __init__(self, model, data, requirements, policy, limit, audit, empirical):
         self.model, self.data, self.empirical = model, data, empirical
         self.policy, self.limit, self.audit = policy, limit, audit

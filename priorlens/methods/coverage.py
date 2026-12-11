@@ -9,7 +9,13 @@ from priorlens.matching.losses import Coverage, coverage_terms
 
 
 def select(positive, negative, k):
-    """Rows are paths; k is sorted. Exact opposite-arm ties split equally."""
+    """Return signed offsets and attained losses, one per path (rows).
+
+    Columns are sorted deletion magnitudes. First minimize over both arms,
+    then minimize magnitude on ties. Equal winning arms at that magnitude
+    contribute zero; the returned loss is the attained minimum, not
+    necessarily the loss at zero deletion.
+    """
     best = np.minimum(positive, negative)
     if not np.isfinite(best).all():
         raise NumericalFailure("Nonfinite coverage loss; no paths were discarded")
@@ -139,7 +145,11 @@ def replay_case(model, settings):
 
 
 def estimate_targets(impl,data,info,baseline,targets,grid,seed,provider,writers,orders,replay_case):
-    """Single and grouped targets use the same rule and retained subsets."""
+    """Score one or more targets on the supplied common deletion orders.
+
+    Select analytic scalar, fitted-region or paper geometry without changing the
+    path law; return the rule label and results in target order.
+    """
     if replay_case == "ig-gaussian":
         from priorlens.replay.ig_replay import gaussian_cp
         return CENTRAL_RULE, [gaussian_cp(provider,data,info,baseline,grid,orders,writers[0])]

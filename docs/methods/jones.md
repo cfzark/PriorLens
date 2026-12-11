@@ -1,7 +1,7 @@
 # Jones and Wasserstein computation
 
 Implementation: [Jones method](../../priorlens/methods/wasserstein.py)
-and [Wasserstein distance](../../priorlens/matching/losses.py).
+and [Wasserstein distance](../../priorlens/matching/losses.py). The [two-arm evaluator](../../priorlens/matching/bidirectional.py) scores the path bank and selects within each path. Paper replay can supply specialized numerical routines; it does not replace augmentation with deletion.
 
 For observed data X of size N, source-style paths draw one parameter from the
 informative observed posterior and generate additions independently across

@@ -111,7 +111,11 @@ def curvature_controls(methods, model, epsilon_c, epsilon_prior, epsilon_field, 
 
 
 def target_grid(model, target, targets, interest, field, location, step, location_grid):
-    """Construct targets and the ordered prior grid once."""
+    """Resolve ordered targets and prior settings.
+
+    Return the target group, first target, fixed-prior flag, locations and
+    corresponding interest priors; do not generate paths.
+    """
     group = [compact_target(t, model) for t in (targets or [target])]
     target = group[0]
     if len({t.id for t in group}) != len(group):
@@ -142,7 +146,12 @@ def prepare_model(stack, audit, stan, truncation, model, scale_only, options, ad
         methods, data, row_fields, stan_backend, nuts_options, sobol_power,
         interests, stan_response, stan_response_placeholder, stan_finite_moments,
         stan_prior_mean_field, baseline, group):
-    """Create the model and validate observed data, priors and target coordinates."""
+    """Build the selected preset, adapter or Stan row model and validate its inputs.
+
+    Temporary bounded Stan source and compiled-model resources belong to
+    the caller's exit stack. Return the model and its validated data; do not
+    fit candidate posteriors or treat sampler diagnostics as proof of propriety.
+    """
     if scale_only:
         from priorlens.models.scale_prior import ScaleModel
     if stan:

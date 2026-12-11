@@ -1,5 +1,7 @@
 # Clarke: KL and truncated KL
 
+[Clarke search](../../priorlens/methods/clarke_exact.py) contains the analytic paper curves, compact kNN comparisons and the advanced manifest search. The [registry](../../priorlens/methods/registry.py) dispatches these methods; it does not calculate the divergence.
+
 ## Public paper modes
 
 ```python

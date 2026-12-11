@@ -200,6 +200,11 @@ def validate_clarke_settings(method):
 
 
 def clarke(model, data, info, base, target, method, grid, provider, seed):
+    """Evaluate a resolved Clarke manifest on empirical multisets with replacement.
+
+    Record excluded improper candidates separately from numerical failures; return
+    summary, candidate rows and path records.
+    """
     if method.get("preset")=="clarke_empirical_exact":
         result,rows,paths = paper_cell(model,data,info,base,target,grid,method["clarke_variant"],
                                       method.get("alpha",.05),budget=method.get("max_candidates",100000))

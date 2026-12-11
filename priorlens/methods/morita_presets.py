@@ -1,6 +1,6 @@
 """Model-specific presets for pre-data curvature matching.
 
-See docs/methods/morita.md for the available definitions.
+See docs/methods.md for the available definitions.
 No external baseline, observed responses, or posterior predictive is used.
 """
 from __future__ import annotations

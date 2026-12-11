@@ -177,8 +177,7 @@ changing-dimensional latent vector. Use an explicit adapter for other designs.
 
 For Jones or moment matching, `stan_finite_moments: 2` is the user's
 mathematical assertion for the compared targets on **all** candidate data;
-use 1 only for a rule requiring first moments alone. IS diagnostics do not
-certify these assumptions or posterior propriety. General Morita and Clarke
+use 1 only for a rule requiring first moments alone. Neither IS weight diagnostics nor NUTS chain diagnostics certify these assumptions or posterior propriety. General Morita and Clarke
 require a model permitting N=0 whose empty-data kernel really is the
 proper target prior. Morita additionally needs an explicit proper weak
 prior and its common mean; see [block curvature](methods/morita.md).

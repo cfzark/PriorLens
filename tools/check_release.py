@@ -48,9 +48,6 @@ def check(check_manifest=True):
                 if '://' in target or target.startswith('#'):continue
                 target=target.split('#')[0]
                 if not (p.parent/target).exists():errors.append(f'Broken link: {rel} -> {target}')
-    source=json.loads((ROOT/'source_map.json').read_text())
-    for name,meta in source['files'].items():
-        if sha(ROOT/name)!=meta['release_sha256']:errors.append('Changed mapped kernel: '+name)
     inputs = {"midge":"nig","eight_schools":"eight_schools","lupus":"lupus"}
     if {p.name for p in (ROOT/"data").iterdir()} != {"README.md", *(k+".json" for k in inputs)}:
         errors.append("data/ should contain only the three observed inputs and README")
@@ -68,7 +65,7 @@ def check(check_manifest=True):
         actual={p.relative_to(ROOT).as_posix():sha(p) for p in paths if p.name!='release_manifest.json'}
         if manifest!=actual:errors.append('Release manifest differs: regenerate intentionally after review')
     if errors:raise ValueError('\n'.join(errors))
-    return dict(status='pass',files=len(names),method_keys=len(allowed),mapped_sources=len(source['files']),observed_inputs=len(inputs))
+    return dict(status='pass',files=len(names),method_keys=len(allowed),observed_inputs=len(inputs))
 
 
 if __name__=='__main__':print(json.dumps(check(),indent=2))

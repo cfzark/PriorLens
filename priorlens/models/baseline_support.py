@@ -22,7 +22,12 @@ class BoxBaseline(dict):
 
 
 def resolve_baseline(model, baseline, option, methods, *, paper=False, lin_knn=False, clarke_knn=False):
-    """Return an effective baseline plus a JSON-serializable analysis record."""
+    """Return the effective baseline and its audit record for the entire grid.
+
+    Only recognized improper built-in baselines receive automatic support
+    bounds. Paper replay retains the original prior. This resolves a model
+    choice, not a posterior propriety or finite-moment certificate.
+    """
     original = deepcopy(baseline)
     record = dict(applied=False, original_baseline=original, parameters={})
     if option is not False and option != "auto" and not isinstance(option, dict):

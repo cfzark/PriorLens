@@ -11,6 +11,8 @@ L posterior points, D projections and C(n) the cost of a posterior fit.
 | Clarke | sum_m binomial(n+m-1,m) candidate comparisons | Sufficient statistics / repeated candidates |
 | Morita | Analytic formulas or O(B K) information calculations | Shared predictive prefixes and prior-only calculations |
 
+These are rough work counts, not CPU-time promises. Compact grouped targets can share fits and then pay separately for the discrepancies. The analytic Lin row does not describe kNN Lin: the latter needs candidate fits, target clouds and neighbour queries. Clarke kNN can need a separate fit for each retained multiset; use the explicit fit-count guard before increasing its grid.
+
 ## Posterior costs
 
 NIG updates are constant-time after sufficient statistics; forming statistics

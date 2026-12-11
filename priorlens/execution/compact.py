@@ -47,6 +47,11 @@ def _run_cells(data, model=None, method="coverage", location=None, step=None, ta
          bootstrap_stream="nested", school_batch=False, lupus_paper_rep=None, ig_paper_rep=None,
          posterior_draws=4096, projections=None, sobol_power=None, stan_backend=None, nuts_options=None,
          paper_rep=None, truncation=None, baseline_truncation="auto", _request=None, _chunk=None):
+    """Resolve and execute one compact request.
+
+    Workers evaluate subsets of locations but retain the full prior grid for
+    admissibility checks and shared random streams.
+    """
     from priorlens.execution.parallel import worker_count, parallel_grid
     started = perf_counter()
     if truncation is not None and (not stan or adapter or model not in (None, "stan") or paper_rep is not None):
@@ -399,6 +404,7 @@ def _run_cells(data, model=None, method="coverage", location=None, step=None, ta
         raise
 
 def _record_is18(audit,key,location,provider):
+    """Append Lupus IS18 fit diagnostics for this method and location without changing the fits."""
     if provider is None or not provider.settings.get("lupus_paper_is18") or key=="curvature":
         return
     fits = provider.accuracy

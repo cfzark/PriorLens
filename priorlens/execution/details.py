@@ -5,6 +5,11 @@ import numpy as np
 
 
 class DetailArchive:
+    """Own optional compressed CSV writers for one compact run.
+
+    Writers open lazily on the caller’s exit stack; posterior draws are not
+    archived.
+    """
     def __init__(self, stack, dest, level):
         self.stack, self.dest, self.level = stack, dest, level
         self.writers = {}
@@ -25,6 +30,7 @@ class DetailArchive:
 
 
 class CellDetails:
+    """Attach method, target and prior location to the path and candidate records for one cell."""
     def __init__(self, archive, identity):
         self.archive, self.identity = archive, identity
         self.candidates = archive.level == "candidates"

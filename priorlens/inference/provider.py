@@ -213,6 +213,10 @@ def stan_posterior(model, data, prior, settings, seed):
 
 
 class PosteriorProvider:
+    """Fit and cache full posteriors for a model and fixed inference settings.
+
+    Target projection, pseudo-data generation and matching are separate operations.
+    """
     def __init__(self, model, settings=None):
         self.model, self.settings = model, dict(settings or {})
         from priorlens.inference.school_acceleration import validate_settings
@@ -237,6 +241,7 @@ class PosteriorProvider:
                 self.cache.popitem(last=False)
 
     def fit_many(self, datasets, prior, seeds, anchor=None):
+        """Fit aligned dataset/seed pairs under one prior; preserve input order even when the Schools backend batches duplicate fits."""
         if len(datasets) != len(seeds):
             raise DefinitionError("fit_many needs one seed per dataset")
         if self.settings.get("school_engine", "reference") != "batched":

@@ -26,6 +26,13 @@ def lupus_data():
 
 
 class BuiltinModel:
+    """Model interface for the conjugate, Eight Schools, and lupus presets.
+
+    The preset determines what constitutes one observed unit. Subsetting or
+    generating data must keep the response and its associated design
+    information together (for example, a school estimate and its error).
+    """
+
     def __init__(self, name, **options):
         if name not in {"normal_known", "poisson_gamma", "beta_binomial", "nig", "eight_schools", "lupus_logistic"}:
             raise DefinitionError(f"Unknown built-in model {name}")

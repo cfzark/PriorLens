@@ -62,6 +62,11 @@ def loss_bank(model,prior,p,totals,grid):
 
 
 def reduce_bank(grid,loss):
+    """Reduce a (path, signed candidate) KL matrix.
+
+    Return pathwise selections, the mean KL at each candidate, and the selection on
+    that mean curve; ties use signed_minimum.
+    """
     m=np.asarray(grid)
 
     means=loss.mean(axis=0)
@@ -70,6 +75,11 @@ def reduce_bank(grid,loss):
 
 
 def cell(model,data,info,base,target,grid,reps,seed,order=ORDERS[0],bank=None,*,on_paths=None):
+    """Evaluate analytic baseline-to-target KL on nested fresh data.
+
+    A supplied prediction bank can be reused across target priors; selection uses
+    the requested aggregation order.
+    """
     validate_target(model,target)
     if order not in ORDERS: raise DefinitionError(f"Choose lin_aggregation from {ORDERS}")
     grid=signed_grid(len(data["y"]),grid)

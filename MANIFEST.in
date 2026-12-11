@@ -9,4 +9,4 @@ recursive-include tests/fixtures *.yaml
 recursive-include tools *.py *.sh
 recursive-include configs *.yaml
 recursive-include scripts *.py
-include AGENTS.md description.md source_map.json release_manifest.json
+include AGENTS.md description.md release_manifest.json

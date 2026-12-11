@@ -1,8 +1,10 @@
 # Method option catalog
 
-This is the advanced manifest schema. For public Python/YAML/CLI arguments see the [one-call guide](../README.md). Options below belong in each methods entry. The [preset catalog](methods/index.md)
+This is the advanced manifest schema. For public Python/YAML/CLI arguments see the [compact API reference](compact_api.md). Options below belong in each methods entry. The [preset catalog](methods/index.md)
 identifies the relevant family; [posterior settings](posterior.md) belong under
 inference. Production configurations declare their method budgets explicitly.
+
+The [manifest resolver](../priorlens/methods/registry.py) checks these keys. Compact names such as `moment_style`, `cp_region` and `stan_backend` are not manifest preset keys. In particular, compact `stan_backend: nuts` is not the spelling of a manifest `inference.backend`.
 
 ## Identity and scope
 
