@@ -69,4 +69,4 @@ The [YAML](examples/easy/regression/joint3.yaml) points to the [Stan model](exam
 - [Preset parameters](docs/preset.md) covers built-in models and options shared by both modes.
 - [General parameters](docs/general.md) covers custom Stan models and Python adapters.
 - [Installation](docs/installation.md) covers the Python environment and optional Stan backends.
-- [Documentation index](docs/README.md) links to worked examples and developer notes.
+- [Architecture](docs/architecture.md) maps the implementation and advanced commands.

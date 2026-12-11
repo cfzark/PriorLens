@@ -28,6 +28,15 @@ def files():
 def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def function_parameters(path, name):
+    tree = ast.parse(path.read_text(encoding='utf-8'))
+    definition = next(node for node in tree.body
+                      if isinstance(node, ast.FunctionDef) and node.name == name)
+    args = definition.args
+    return {arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs)
+            if not arg.arg.startswith('_')}
+
+
 def check(check_manifest=True):
     paths=list(files());names={p.relative_to(ROOT).as_posix() for p in paths}
     errors=[]
@@ -57,15 +66,27 @@ def check(check_manifest=True):
     tree=ast.parse((ROOT/'priorlens/methods/registry.py').read_text())
     resolver=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='resolve_method')
     allowed=next(ast.literal_eval(n.value) for n in resolver.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='allowed' for t in n.targets))
-    catalog=(ROOT/'docs/options.md').read_text()
+    catalog=(ROOT/'docs/architecture.md').read_text(encoding='utf-8')
     for option in allowed:
         if '`'+option+'`' not in catalog:errors.append('Undocumented accepted option: '+option)
+    compact_parameters = (
+        function_parameters(ROOT/'priorlens/easy.py', 'epss')
+        | function_parameters(ROOT/'priorlens/execution/compact.py', '_run_cells')
+    )
+    headings = set()
+    for guide in ('preset.md', 'general.md'):
+        content = (ROOT/'docs'/guide).read_text(encoding='utf-8')
+        headings.update(re.findall(r'^#{2,3} `([a-z_][a-z0-9_]*)`$', content, re.MULTILINE))
+    for option in sorted(compact_parameters - headings):
+        errors.append('Undocumented compact parameter: '+option)
+    for option in sorted(headings - compact_parameters):
+        errors.append('Unknown compact parameter in documentation: '+option)
     if check_manifest:
         manifest=json.loads((ROOT/'release_manifest.json').read_text())['files']
         actual={p.relative_to(ROOT).as_posix():sha(p) for p in paths if p.name!='release_manifest.json'}
         if manifest!=actual:errors.append('Release manifest differs: regenerate intentionally after review')
     if errors:raise ValueError('\n'.join(errors))
-    return dict(status='pass',files=len(names),method_keys=len(allowed),observed_inputs=len(inputs))
+    return dict(status='pass',files=len(names),method_keys=len(allowed),compact_parameters=len(compact_parameters), observed_inputs=len(inputs))
 
 
 if __name__=='__main__':print(json.dumps(check(),indent=2))
