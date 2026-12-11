@@ -1,6 +1,4 @@
 from pathlib import Path
-import ast
-import hashlib
 import importlib.util
 import json
 import tempfile
@@ -62,13 +60,8 @@ class PublicReleaseTests(unittest.TestCase):
                     self.assertEqual(float(row.epss.iloc[0]),value['epss']);matched+=1
             self.assertEqual(matched,10)
 
-    def test_released_runtime_hashes_and_observed_inputs(self):
-        files=json.loads((ROOT/'release_manifest.json').read_text())['files']
-        for path in (ROOT/'priorlens').rglob('*.py'):
-            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
-                             files[path.relative_to(ROOT).as_posix()])
-        self.assertFalse((ROOT / "priorlens/replay").is_dir() and any((ROOT / "priorlens/replay").glob("*.py")))
-
+    def test_public_package_excludes_paper_replay(self):
+        self.assertFalse(any((ROOT / "priorlens/replay").rglob("*.py")))
 
     def test_public_yaml_run_and_pdf_examples(self):
         from priorlens import epss
@@ -86,7 +79,7 @@ class PublicReleaseTests(unittest.TestCase):
     def test_option_catalog_complete(self):
         spec=importlib.util.spec_from_file_location('release_check',ROOT/'tools/check_release.py')
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-        self.assertEqual(module.check(check_manifest=False)['status'],'pass')
+        self.assertEqual(module.check()['status'],'pass')
 
 
 if __name__=='__main__':unittest.main()

@@ -46,7 +46,9 @@ numerical settings. A region defines its own-posterior mass, cross-probability,
 density coordinates and boundary-tie handling. A method defines its data law,
 loss, aggregation order, sign and tie rule.
 
-The [release inventory](../release_manifest.json) records checksums for the shipped sources and reference inputs.
+From the repository root, run `python -m unittest discover -s tests` to test the
+package and `python tools/check_release.py` to check documentation links,
+parameter coverage and example inputs.
 
 ## Advanced entry points
 

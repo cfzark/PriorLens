@@ -6,4 +6,3 @@ recursive-include tests *.py
 recursive-include tests/fixtures *.yaml
 recursive-include tools *.py *.sh
 recursive-include configs *.yaml
-include AGENTS.md release_manifest.json
