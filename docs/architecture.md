@@ -30,6 +30,18 @@ directly from `priorlens`. The advanced runner
 fingerprints the installed source tree: start a new run under this layout
 rather than mixing it with tasks from an old manifest.
 
+## Module review: what should and should not be merged
+
+| Area | Decision and remaining work |
+|---|---|
+| Public entry | Compact candidate grids and target aliases belong in `presets.py`, not in the main execution loop. The YAML/Python facade calls [compact execution](../priorlens/execution/compact.py); [setup](../priorlens/execution/compact_setup.py) resolves the model, targets and numerical controls, and [path setup](../priorlens/execution/compact_paths.py) prepares shared banks before the prior-location loop. |
+| Matching | CP region implementations return reciprocal probabilities. The [loss kernel](../priorlens/matching/losses.py) scores them for analytic, sampled and paper-replay comparisons. Keep sampling, discrepancy and tie handling separate: deletion and augmentation do not define the same experiment. |
+| Inference | Keep generic fit providers separate from weighted target summaries. The Lupus and Schools accelerators should stay private and be tested against the generic calculation. A posterior-only Stan fit is not a predictive EPSS adapter. |
+| Models | The [scalar conjugate updates](../priorlens/models/scalar_conjugacy.py) serve the posterior provider, analytic CP and Lin; observed Gaussian fits preserve the historical arithmetic for RNG replay. Fixed parameter bounds belong to the statistical model, not to a plotted region. Scale-prior presets still bundle model and quadrature-provider code; separate those only after checking the empty-data endpoints and replay. |
+| Methods | Keep the compact paper names distinct from the advanced preset registry. The registry routes to [moment risk matching](../priorlens/methods/moment.py) and [Clarke search](../priorlens/methods/clarke_exact.py); it does not implement either objective. The closed-form KL presets are scalar; suitable continuous joint targets can use kNN. |
+| Execution | Archiving, multiprocessing and manifest recovery serve different purposes. Keep method-specific seeds out of generic worker management. |
+| Replay and reproduction | Keep [paper-specific streams and candidate ranges](../priorlens/replay/compact_settings.py) here, not as new general defaults. Retain Eight Schools for the paper without promising support for arbitrary hierarchical data units. |
+
 ## Adding components
 
 For posterior-only models, use the [Stan interface](stan_posterior.md). For

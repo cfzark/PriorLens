@@ -18,7 +18,7 @@ from priorlens.matching.risk_components import RiskSampler
 
 class MomentInterfaceTests(unittest.TestCase):
     data = {"y": [0, 1, 2, 1, 4, 0]}
-    common = dict(model="poisson_gamma", method="moment", baseline={"family": "jeffreys"},
+    common = dict(model="poisson_gamma", method="moment", baseline={"family": "jeffreys"}, baseline_truncation=False,
                   interest={"family": "gamma", "shape": 15, "rate": 5}, field="shape",
                   candidates=[-2, -1, 0, 1, 2], reps=9, seed=42)
 
@@ -50,7 +50,7 @@ class MomentInterfaceTests(unittest.TestCase):
                     checksums.append(result[0]["risk_components"]["data_checksums"])
                     return result
                 original_draw = RiskSampler._draw
-                with patch.object(RiskSampler, "_draw", draw), patch("priorlens.easy.risk_matching", run):
+                with patch.object(RiskSampler, "_draw", draw), patch("priorlens.methods.moment.risk_matching", run):
                     frame = epss(self.data, **self.common, location=[9, 10], step=1, **opts)
                 audit = frame.attrs["settings"]["moment"]
                 self.assertEqual(audit["varying_side"], side)

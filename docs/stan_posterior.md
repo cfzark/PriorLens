@@ -19,14 +19,45 @@ are shown and explained in the [README](../README.md).
 | data | JSON filename or inline mapping of observation/design inputs |
 | priors.baseline / interest | Stan data-block hyperparameters; same input keys for both priors |
 | prior_grid | Unique prior_id plus complete replacement values for selected interest-prior fields |
-| targets | One or two parameter coordinates per target; multiple targets share each fit |
+| targets | One or more distinct parameter coordinates per target; multiple targets share each fit |
 | inference.backend | general for CmdStan NUTS; importance for BridgeStan IS |
 | seed | Positive integer below 2^32; stable prior/data identities derive per-fit seeds |
+| truncation | Optional map from scalar Stan parameter names to fixed finite [lower, upper] bounds on their natural scale |
 
 The data mapping and prior mappings have disjoint keys. They are merged into
 the exact data payload supplied to Stan. For example, replacing prior_loc with
 [0,5] keeps the intercept prior location at zero and sets the slope location
 to five. A change to a vector field replaces the whole vector.
+
+### Bounded analyses
+
+For example, add the following top-level option to the Lupus posterior YAML
+if both analyses are intended to rule out slopes outside these limits:
+
+```yaml
+truncation: {beta1: [-12, 12]}
+```
+
+The same option works in compact Stan-only deletion:
+`epss(..., truncation={"beta1": [-12, 12]})`. PriorLens narrows the
+Stan parameter declaration **before fitting**. Both priors, every grid
+cell and every retained subset use the same box. Draws are not clipped.
+The original file is not modified. Unlisted parameters keep their support.
+Omitting the option leaves the model unchanged, including in paper replay.
+Only scalar `real` declarations with unrestricted or literal numeric bounds
+are supported; specify other restrictions directly in the model.
+
+This restricts the **joint kernel**. A flat real prior on a finite interval
+becomes uniform. But bounding a positive scale to `[0, U]` does not make
+a prior proportional to `1/s` integrable: use a scientifically meaningful
+strictly positive lower bound. Unrestricted nuisance parameters, interior
+singularities and unbounded transformed targets still require attention.
+If a conditionally normalized truncated prior depends on sampled
+hyperparameters, specify its normalization in Stan: restricting the joint
+kernel does not implement that different model. Diagnostics do not prove
+propriety. Bounds do not automatically admit empty samples, relax
+moment checks, or activate whole-path redraw. Built-in analytic shortcuts,
+Python adapters and advanced EPSS manifests do not implement this option.
 
 ## Parameter identification
 
@@ -121,7 +152,8 @@ The short location grid 1,3,5 illustrates configuration and posterior comparison
 ## Moving to EPSS
 
 This command supplies observed-data posteriors. The current EPSS run command
-uses built-ins or Python adapters with data operations and response generators;
+uses built-ins or Python adapters. The compact EPSS entry also supports
+Stan-only empirical design and response generation via `y_rep`;
 see [the general EPSS tutorial](general_tutorial.md). Adding method names to a
 posterior-only YAML is rejected, rather than ignored. The two workflows have
 separate configuration schemas and explicit CLI commands.

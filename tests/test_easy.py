@@ -123,7 +123,8 @@ class EasyTests(unittest.TestCase):
 
     def test_role_swap_and_ties(self):
         a=dict(family="normal",mean=1,sd=.4); b=dict(family="flat")
-        call=lambda p,q:epss(DATA,model="normal_known",interest=p,baseline=q,reps=24)
+        # Swap the same two mathematical priors in both orientations.
+        call=lambda p,q:epss(DATA,model="normal_known",interest=p,baseline=q,reps=24,baseline_truncation=False)
         f,r=call(a,b),call(b,a)
         self.assertEqual(f.epss[0],-r.epss[0])
         self.assertEqual(f.mean_min_loss[0],r.mean_min_loss[0])
@@ -156,7 +157,7 @@ class EasyTests(unittest.TestCase):
                 self.assertTrue(all(c["n_fits"]>0 for c in settings["lupus_is18_cells"]))
         w=epss(DATA,model="normal_known",method="moment",moment_style="wiesenfarth",reps=2)
         self.assertIn("wiesenfarth",w.rule[0])
-        for bad in [dict(method="unknown"),dict(candidates=[0,8]),dict(moment_style="wiesenfarth")]:
+        for bad in [dict(method="unknown"),dict(candidates=[0,9]),dict(moment_style="wiesenfarth")]:
             with self.assertRaises(ValueError): epss(DATA,model="normal_known",**bad)
 
     def test_cli_and_portable_example(self):
@@ -199,6 +200,10 @@ class EasyTests(unittest.TestCase):
             r=epss(config=CUSTOM/"stan.yaml")
         self.assertTrue(np.isfinite(r.epss[0]))
         self.assertEqual({d["N"] for d in seen},{5,6})
+        diagnostics=r.attrs["settings"]["stan_fit_diagnostics"]
+        self.assertEqual(diagnostics["posterior_propriety"],"not verified")
+        self.assertEqual(diagnostics["fits"],len(seen))
+        self.assertGreater(diagnostics["min_importance_ess"],0)
         self.assertTrue(all(d["N"]==len(d["x"])==len(d["y"]) and d["sigma"]==1 for d in seen))
 
     def test_joint_nig_auto_moment_domain(self):

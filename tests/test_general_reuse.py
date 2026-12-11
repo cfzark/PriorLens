@@ -63,7 +63,7 @@ class GeneralReuse(unittest.TestCase):
                     return risk_matching(*args,**dict(kw,reuse_baseline=False))
                 counts=[]
                 for name in ["reference","reuse"]:
-                    guard=patch("priorlens.easy.risk_matching",uncached) if name=="reference" else nullcontext()
+                    guard=patch("priorlens.methods.moment.risk_matching",uncached) if name=="reference" else nullcontext()
                     with guard,patch.object(PosteriorProvider,"remember",autospec=True,side_effect=PosteriorProvider.remember) as fit:
                         frame=epss(**opt,output=root/name)
                         counts.append(fit.call_count)

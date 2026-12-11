@@ -36,6 +36,8 @@ def central_truncated_kl(p, q, alpha=.05, density_engine="exact_density",
     validate_controls(orders, tolerance)
     if p.values.shape[1] != q.values.shape[1]:
         raise DefinitionError("Central TKL target dimensions differ")
+    if p.values.shape[1] > 2:
+        raise DefinitionError("Tensor quadrature for central-truncated KL is limited to 1D/2D; use full Clarke kNN for higher-dimensional targets")
     region = central_region(p, alpha, quantile_rule)
     lower, upper = region.lower, region.upper
     width = upper - lower

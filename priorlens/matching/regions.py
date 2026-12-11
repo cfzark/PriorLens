@@ -1,8 +1,8 @@
 """Density-free central credible regions in the declared target coordinates.
 
-A 2D region uses a common marginal tail probability t and calibrates
-P(Q1(t) <= Z1 <= Q1(1-t), Q2(t) <= Z2 <= Q2(1-t)) >= 1-alpha
-on the weighted joint posterior support. It is NOT the product of two
+A joint region uses a common marginal tail probability t and calibrates
+P(all coordinates lie between their t and 1-t quantiles) >= 1-alpha
+on the weighted joint posterior support. It is NOT a product of
 marginal (1-alpha) intervals, nor a minimum-volume or rotation-invariant HDR.
 """
 from dataclasses import dataclass
@@ -35,15 +35,16 @@ class CentralRegion:
                 "mass_evaluation": "scalar_cdf_if_available_else_weighted_support" if len(self.lower) == 1 else "weighted_joint_support"}
 
 
-def central_region(measure, alpha=.05, quantile_rule="weighted_cdf"):
+def central_region(measure, alpha=.05, quantile_rule="weighted_cdf", *, cache_mass=False):
+    """Calibrate a 1D interval or joint rectangle; caching changes only cost."""
     if not np.isfinite(alpha) or not 0 < alpha < 1:
         raise DefinitionError("alpha must lie in (0,1)")
     if quantile_rule not in {"weighted_cdf", "numpy_linear"}:
         raise DefinitionError("Unknown central-region quantile rule")
     values, weights = measure.values, measure.weights
     dimension = values.shape[1]
-    if dimension not in (1, 2):
-        raise DefinitionError("Central regions support scalar and 2D targets")
+    if dimension < 1:
+        raise DefinitionError("Central regions require at least one coordinate")
     if quantile_rule == "numpy_linear" and not np.allclose(weights, 1 / len(weights)):
         raise DefinitionError("numpy_linear requires uniformly weighted empirical samples")
     if dimension == 1:
@@ -67,9 +68,20 @@ def central_region(measure, alpha=.05, quantile_rule="weighted_cdf"):
             limits = [np.interp([t, 1 - t], cdf, v) for cdf, v in zip(cdfs, sorted_values)]
         return np.asarray(limits)[:, 0], np.asarray(limits)[:, 1]
 
+    mass_cache = {}
+
     def evaluate(t):
         lower, upper = bounds(t)
-        mass = float(weights @ np.all((values >= lower) & (values <= upper), axis=1))
+        if cache_mass:
+            # Matching sorted index ranges imply identical rectangle memberships,
+            # including points tied on either boundary. Keep the actual bounds.
+            key = tuple((v.searchsorted(lo, side="left"), v.searchsorted(hi, side="right"))
+                        for v, lo, hi in zip(sorted_values, lower, upper))
+            if key not in mass_cache:
+                mass_cache[key] = float(weights @ np.all((values >= lower) & (values <= upper), axis=1))
+            mass = mass_cache[key]
+        else:
+            mass = float(weights @ np.all((values >= lower) & (values <= upper), axis=1))
         return CentralRegion(lower, upper, t, 1 - alpha, mass)
 
     # Retain the last feasible rectangle at a discrete jump. Degenerate/tied

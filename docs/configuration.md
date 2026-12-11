@@ -16,7 +16,7 @@ output_root is relative to the working directory. The CLI --output overrides it.
 | data | Aligned y, design/metadata and row IDs |
 | priors | Complete baseline and interest dictionaries |
 | prior_grid | Unique prior_id plus fields overriding the interest prior |
-| targets | Unique target IDs with one or two coordinates |
+| targets | Unique target IDs, each with one or more distinct coordinates supported by its model and method |
 | methods | Presets and their controls |
 | candidates | Values, meaning and unit; method-local entries override this block |
 | inference | Posterior backend and numerical controls |

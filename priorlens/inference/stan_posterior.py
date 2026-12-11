@@ -18,6 +18,7 @@ import yaml
 
 from priorlens.core import DefinitionError, NumericalFailure, TargetSpec, digest, write_json, weighted_quantile
 from priorlens.inference.provider import weight_diagnostics
+from priorlens.models.truncation import bounded_stan_source
 
 
 def _keys(value, allowed, label):
@@ -35,7 +36,7 @@ def load_posterior_spec(path):
     path = Path(path).resolve()
     spec = yaml.safe_load(path.read_text())
     _keys(spec, {'schema_version', 'workflow', 'model', 'data', 'priors', 'prior_grid',
-                 'targets', 'inference', 'seed'}, 'posterior specification')
+                 'targets', 'inference', 'seed', 'truncation'}, 'posterior specification')
     if spec.get('schema_version') != 1 or spec.get('workflow') != 'posterior':
         raise DefinitionError('Use schema_version: 1 and workflow: posterior')
     _keys(spec.get('model'), {'stan'}, 'model')
@@ -45,6 +46,8 @@ def load_posterior_spec(path):
     # A self-contained model makes the frozen source unambiguous.
     if re.search(r'^\s*#include\b', stan.read_text(), re.MULTILINE):
         raise DefinitionError('The posterior entry accepts a self-contained Stan file; inline its includes')
+    if spec.get('truncation') is not None:
+        bounded_stan_source(stan.read_text(), spec['truncation'])
     data = spec.get('data')
     if isinstance(data, str):
         data = json.loads((path.parent / data).read_text())
@@ -219,6 +222,7 @@ def _nuts_draws(stan, payload, settings, seed, directory, targets):
                       iter_warmup=settings['warmup'], iter_sampling=settings['sampling'],
                       adapt_delta=settings.get('adapt_delta', .95),
                       max_treedepth=settings.get('max_treedepth', 12),
+                      **({'sig_figs':17} if 'thin' in settings else {}),
                       output_dir=str(directory), show_progress=False, show_console=False)
     names = [n for n in fit.column_names if n.split('[')[0] in parameters]
     _check_target_names(targets, names)
@@ -231,12 +235,17 @@ def _nuts_draws(stan, payload, settings, seed, directory, targets):
                         for k in ('R_hat', 'ESS_bulk', 'ESS_tail'))
     divergences = int(fit.method_variables()['divergent__'].sum())
     treedepths = int((fit.method_variables()['treedepth__'] >= settings.get('max_treedepth', 12)).sum())
-    converged = (np.isfinite([rhat, bulk, tail]).all() and rhat <= 1.01 and
+    converged = (np.isfinite(summary[['R_hat','ESS_bulk','ESS_tail']].to_numpy()).all() and rhat <= 1.01 and
                  min(bulk, tail) >= settings.get('stan_min_ess', 400) and divergences == 0
                  and np.isfinite(points).all())
     accuracy = dict(engine='stan_nuts', converged=bool(converged), rhat=rhat,
                     ess_bulk=bulk, ess_tail=tail, divergences=divergences,
                     max_treedepth_hits=treedepths, seed=seed)
+    # Diagnose ALL iterations (including divergences); only then thin each
+    # chain for downstream EPSS comparisons. Do not deduplicate or jitter.
+    if settings.get('thin',1)>1:
+        chain_draws=chain_draws[::settings['thin']]
+        points=chain_draws.reshape(-1,len(names),order='F')
     return points, np.full(len(points), 1/len(points)), names, accuracy, {'chain_draws': chain_draws}
 
 
@@ -277,11 +286,15 @@ def posterior(spec, output, backend=None):
     inputs.mkdir(); build.mkdir()
     source = Path(settings['model']['stan'])
     shutil.copyfile(source, inputs/'model.stan')
-    shutil.copyfile(source, build/'model.stan')
+    if settings.get('truncation') is None:
+        shutil.copyfile(source, build/'model.stan')
+    else:
+        (build/'model.stan').write_text(bounded_stan_source(source.read_text(), settings['truncation']))
     write_json(inputs/'data.json', settings['data'])
     write_json(out/'resolved_spec.json', settings)
     package = 'bridgestan' if engine == 'importance' else 'cmdstanpy'
-    provenance = dict(stan_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+    provenance = dict(posterior_propriety="not verified", stan_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+                      fitted_stan_sha256=hashlib.sha256((build/'model.stan').read_bytes()).hexdigest(),
                       settings_sha256=digest(settings), python=platform.python_version(),
                       numpy=np.__version__, scipy=scipy.__version__,
                       backend_version=importlib.metadata.version(package),
@@ -313,7 +326,7 @@ def posterior(spec, output, backend=None):
                 points, weights, names, accuracy, extra = _nuts_draws(stan, payload, inference, seed, leaf/'chains', targets)
             np.savez_compressed(leaf/'posterior.npz', points=points, weights=weights,
                                 parameter_names=np.asarray(names), **extra)
-            accuracy.update(prior_id=prior_id, n_points=len(points), parameter_names=names)
+            accuracy.update(prior_id=prior_id, n_points=len(points), parameter_names=names, posterior_propriety="not verified")
             write_json(leaf/'diagnostics.json', accuracy)
             all_diagnostics.append(accuracy)
             if not accuracy['converged']:
@@ -326,7 +339,7 @@ def posterior(spec, output, backend=None):
                                      for p in sorted(leaf.iterdir()) if p.is_file()}})
         pd.DataFrame(rows).to_csv(out/'summary.csv', index=False)
         write_json(out/'diagnostics.json', all_diagnostics)
-        result = {'status': 'pass', 'workflow': 'posterior', 'backend': engine,
+        result = {'status': 'pass', 'workflow': 'posterior', 'backend': engine, 'posterior_propriety':'not verified',
                   'posterior_fits': len(fits), 'targets_per_fit': len(targets), 'summary_rows': len(rows)}
         write_json(out/'done.json', {**result, 'artifacts': {
             str(p.relative_to(out)): hashlib.sha256(p.read_bytes()).hexdigest()

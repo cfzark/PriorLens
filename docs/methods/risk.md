@@ -28,7 +28,8 @@ from priorlens import epss
 
 common = dict(data={"y": counts}, model="poisson_gamma", method="moment",
               interest={"family": "gamma", "shape": 15, "rate": 5},
-              baseline={"family": "jeffreys"}, field="shape", location=alpha0)
+              baseline={"family": "jeffreys"}, baseline_truncation=False,
+              field="shape", location=alpha0)
 case_I   = epss(**common, reference=3, sampling="likelihood")
 case_II  = epss(**common)
 case_III = epss(**common, moment_style="wiesenfarth")

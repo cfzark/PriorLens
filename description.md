@@ -1,7 +1,7 @@
 # Scientific description
 
 PriorLens compares a baseline prior b and a prior of interest pi through
-Z=T(theta). Targets are scalar marginals and bivariate joint distributions.
+Z=T(theta). Targets are scalar marginals or explicitly named joint coordinates.
 Marginalization integrates the remaining model parameters.
 
 The public `epss` entry offers six curated matching methods; see the
@@ -28,7 +28,7 @@ pseudo-data law, candidate sizes, discrepancy, aggregation and tie rule.
 
 R/W compose bootstrap or plug-in likelihood with posterior-MSE,
 squared-mean-error or variance losses. Their mean and median versions reduce
-the same raw-risk bank. Jones uses scalar W2 and bivariate sliced W2. CP offers
+the same raw-risk bank. Jones uses scalar W2 and joint sliced W2. CP offers
 central, PDF-HDR and KDE-HDR regions. Lin uses full posterior KL.
 
 Use the [public API](README.md) for compact results and optional path evidence. Advanced research presets use a separate manifest format. The [case guide](docs/cases.md) describes the three observed examples.

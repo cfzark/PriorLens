@@ -37,7 +37,7 @@ class PaperClarke(unittest.TestCase):
     def test_api_and_manifest(self):
         d=dict(y=[-1,0,1])
         for mode,loss in [("full",0.),("baseline_only",-np.log(.95)),("each_own",0.)]:
-            f=epss(d,model="normal_known",method="clarke",clarke_variant=mode,
+            f=epss(d,model="normal_known",method="clarke",clarke_variant=mode,baseline_truncation=False,
                    interest=dict(family="normal",mean=0,sd=1),candidates=[1])
             self.assertEqual(f.status[0],"ok");self.assertAlmostEqual(f.min_kl[0],loss)
         model=BuiltinModel("normal_known")
@@ -46,7 +46,7 @@ class PaperClarke(unittest.TestCase):
                 resolve_method(dict(preset="clarke_empirical_exact",clarke_variant="each_own")),[1],{},9)
         self.assertEqual(val["clarke_status"],"all_infinite_kl")
         self.assertTrue(np.isposinf(curve[0]["loss"]))
-        f=epss(d,model="normal_known",method="clarke",clarke_variant="each_own",location=8)
+        f=epss(d,model="normal_known",method="clarke",clarke_variant="each_own",location=8,baseline_truncation=False)
         self.assertTrue(np.isnan(f.epss[0]) and np.isposinf(f.min_kl[0]))
         for kwargs in [dict(candidates=[0,1]),dict(clarke_alpha=0),dict(clarke_variant="bad")]:
             with self.assertRaises(ValueError): epss(d,model="normal_known",method="clarke",**kwargs)

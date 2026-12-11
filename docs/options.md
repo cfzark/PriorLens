@@ -34,8 +34,8 @@ inference. Production configurations declare their method budgets explicitly.
 | `quantile_grid_size` | Analytic-PPF integration points, default2000; cloud calculations use their fixed256 grid |
 | `integration_rule` | quantile / empirical_sort (equal-size uniform clouds) |
 | `squared` | Square the calculated distance |
-| `projections` | Bivariate sliced-W2 direction count, default32 |
-| `projection_rule` | random / nig; nig uses deterministic half-step angles |
+| `projections` | Joint sliced-W2 direction count, manifest default 32; compact default 64 |
+| `projection_rule` | random (unit sphere) / nig (2D half-step angles) / auto (nig in 2D, random above 2D) |
 | `projection_seed` | Random-direction seed |
 
 ## CP regions and objectives

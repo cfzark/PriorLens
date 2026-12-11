@@ -138,9 +138,40 @@ slope, the prior field to vary, and which arrays must be subset together. Stan
 parameter indices are one-based (`beta[2]`); JSON prior array indices are
 zero-based (`prior_loc.1`). The known `sigma` stays fixed; `N` is the retained
 row count. This route compiles the standalone Stan file once per call, then
-uses checked importance sampling. First-time compilation can dominate this
+uses checked importance sampling by default. First-time compilation can dominate this
 example. See [toolchain setup](docs/stan_posterior.md). The portable demo
 evaluates a supplied adapter, **not** the Stan compiler.
+
+For custom Stan EPSS **without a Python adapter**, select CmdStan NUTS instead:
+
+```python
+epss(config="examples/easy/regression/stan.yaml", stan_backend="nuts",
+     nuts_options={"chains": 4, "warmup": 500, "sampling": 1000})
+```
+
+The equivalent CLI option is `--stan-backend nuts`; see the
+[joint target NUTS example](examples/easy/regression/joint3_nuts.yaml).
+Each **distinct required fit** runs multiple chains, not one chain per EPSS
+path. Start with few candidates and paths. The default settings above use
+one parallel chain, `adapt_delta=.95`, maximum tree depth 12. NUTS stops on
+R-hat above 1.01, bulk or tail ESS below 400 (configurable with
+`stan_min_ess`), or any divergence. Check tree-depth hits as well.
+`thin` optionally retains every nth draw **after** checking full-chain
+diagnostics; kNN does not jitter duplicate draws and its iid assumptions are
+not guaranteed for MCMC. Check sensitivity to chain and comparison budgets.
+`reps` counts EPSS replications, not MCMC iterations. Remove any explicit
+`sobol_power` from an IS configuration before switching.
+
+Install `.[stan]` and configure CmdStan for NUTS. A coverage-only call needs
+no BridgeStan; mixed or other method calls currently also use `.[bridge]` and
+BridgeStan for Stan parameter metadata, response RNG or log-density evaluations.
+They still fit via **NUTS only**. There is no automatic IS fallback. Paper
+replay, preset fits and the trusted-adapter entry are unchanged.
+
+If both priors should have a common finite support, a custom Stan model
+with named scalar parameters accepts [explicit parameter bounds](docs/stan_posterior.md#bounded-analyses).
+These bounds change the model before inference; they are not a test of
+propriety or a change to the paper presets.
 
 To measure **pre-data curvature** instead, run:
 
@@ -162,8 +193,8 @@ See the [curvature adapter contract](docs/methods/morita.md#custom-models-in-the
 | `wasserstein` | Wasserstein-based matching | Jones: both arms retain the observations. One target-posterior parameter per path; fresh conditional data for every size and arm. Select per path and average. Joint targets use sliced Wasserstein distance. |
 | `moment` | Moment-based matching | Reimherr-style bootstrap and posterior MSE about the baseline posterior mean. Aggregate risks before selecting (mean, or median for lupus). |
 | `curvature` | Pre-data curvature matching | Morita-style local information relative to a diffuse version of the target prior; the posterior-matching baseline and observed responses do not enter the comparison. |
-| `clarke` | KL-based prior matching | Empirical multisets with replacement; minimize KL over data and positive sample sizes. Gaussian: `full` (default), `baseline_only`, or `each_own`; Poisson: `full`. |
-| `lin` | KL-based posterior matching | Fresh nested baseline-predictive samples; minimize baseline-to-target KL on each path, then average signed selections. Available for the three scalar conjugate models. |
+| `clarke` | KL-based prior matching | Enumerate observed-row multisets with replacement. Analytic paper presets; opt-in full kNN KL for continuous targets, with a fit-count guard. |
+| `lin` | KL-based posterior matching | Fresh nested baseline-predictive samples; minimize baseline-to-target KL on each path, then average signed selections. Analytic for the three scalar conjugates; opt-in kNN for continuous targets. |
 
 Across prior locations, Wasserstein matching pairs the random inputs, not the
 posterior parameters or future responses. Both moment styles use nested sample
@@ -181,6 +212,18 @@ sampling="likelihood")` both generates at rate 3 and measures error about 3.
 See the [three Poisson configurations](docs/methods/risk.md#one-public-method-three-poisson-configurations)
 for the paper's priors and both matching directions. For Lin, both aggregation
 orders are returned from the same paths. See the [Lin example and definitions](docs/methods/lin.md).
+For a general model, both Lin KL and a CP highest-density
+region can be estimated from posterior points, without evaluating a marginal density:
+
+```python
+epss(config="examples/easy/regression/portable.yaml", method=["lin", "coverage"],
+     lin_estimator="knn", cp_region="knn_hdr", knn_k=5)
+```
+
+These compact Python/YAML/CLI options do not change paper replay, the default
+analytic Lin estimator for existing 1D/2D calls, or default central coverage.
+kNN requires continuous, full-dimensional targets, not atoms or singular joint targets. See the
+[KL limitations](docs/methods/lin.md) and [HDR calibration rule](docs/methods/cp.md).
 For Clarke, see the [paper choices and reproduction command](docs/methods/clarke.md).
 For manifest jobs and Stan posterior fits see [installation and execution](docs/installation.md).
 
@@ -201,10 +244,12 @@ The presets support the observed-data matching families when the required poster
 and moments exist. Curvature is registered for the three scalar conjugates and
 logistic coefficients; NIG requires a joint target and finite variance for the
 variance parameter (not the Midge default). No pre-data curvature rule is
-assumed for Eight Schools or arbitrary Stan. A Stan-only model supports
-observed-row coverage. For predictive or moment matching, provide a trusted
-[model adapter](docs/general_tutorial.md): a posterior density alone does not
-say how to simulate a new patient or school or certify its target moments.
+assumed for Eight Schools. **A Python adapter is not required for ordinary
+independent-row Stan regressions.** In the compact entry, predictive methods
+resample whole predictor rows with replacement and take the new responses
+from Stan's `generated quantities` vector `y_rep`. CP deletion and Clarke
+do not need that vector. For details, including the moment declaration for
+Jones and the explicit weak prior for Morita, see the [Stan row contract](docs/general_tutorial.md#compact-stan-experiments-without-a-python-adapter).
 
 ### Configure once, run once
 
@@ -222,7 +267,7 @@ Run `priorlens epss --config job.yaml --output my-run` or
 Python returns a DataFrame; CLI prints the same rows. A fresh output directory
 saves `epss.csv` and `settings.json` (priors, locations, candidates, target,
 seed and data checksum), or a failure record. Existing directories are never
-overwritten. Use a scalar parameter name for a marginal target or two names
+overwritten. Use a scalar parameter name for a marginal target or a list of names
 for a joint target. Coordinate units matter for joint distances.
 
 Defaults are 100 paths or risk replications and a size search based on the
@@ -260,6 +305,36 @@ capacity, available work and (inside Slurm) `SLURM_CPUS_PER_TASK` or one if unse
 No Slurm job is submitted. The `execution` entry in the result settings records
 the requested and effective worker limits and elapsed compute/merge time;
 per-cell `cpu_seconds` are not wall time.
+
+### Match three or more coordinates jointly
+
+Pass one list, e.g. `target=["beta[4]", "beta[1]", "beta[2]"]`. All six
+compact methods accept higher-dimensional targets on suitable models; built-in
+paper presets, 1D/2D defaults and method-specific requirements are unchanged.
+Try the [three-coordinate Stan example](examples/easy/regression/joint3.yaml):
+
+```bash
+priorlens epss --config examples/easy/regression/joint3.yaml
+```
+
+CP calibrates the **joint** mass of one rectangle; multiplying marginal 95%
+intervals does not generally give 95% joint coverage. Jones uses seeded
+unit-sphere projections. Moment matching sums coordinate risks. For a new
+target of dimension ≥3, Lin and Clarke default to **full kNN KL**; Clarke
+still needs a proper target prior and has a fit-count guard. General Morita
+requires an explicit weak prior and compares a curvature trace with nuisance
+coordinates held at the full prior mean, not integrated out.
+
+**Check numerical budgets before interpreting a high-dimensional result.**
+Start with a few candidates. Check importance ESS, largest weight and
+split-sample diagnostics; for custom models increase `sobol_power` by one
+to double the IS nodes per fit. Separately vary `reps` and `posterior_draws`
+(the latter caps comparison samples where used, not the size of a weighted
+posterior). Check rectangle coverage on fresh draws where available. For
+kNN KL/HDR vary `knn_k` and cloud size; for custom Jones increase
+`projections` (default 64). Repeat with another seed and compare losses at
+the leading candidates **as well as** the selected EPSS. Passing the fit
+diagnostics alone does not certify the region, KL, or EPSS.
 
 ### Match marginals and a joint target in one call
 
@@ -353,6 +428,49 @@ pathwise selections; their candidate discrepancies have a blank path (Morita's
 reported EPSS can be interpolated). Aggregate-only methods produce no
 rows in `paths.csv.gz`. Discard partial archives if the run has `failure.json`.
 
+### Default support for known improper baselines
+
+The compact `epss` command restricts only **known improper built-in baselines**.
+This changes the prior: its original density is restricted to the named
+interval(s) and normalized there. **Check the bounds in your units**: for
+example, bounds in mm² are not bounds in mm. The bounds are fixed across
+prior locations, candidates, data subsets and paths.
+
+| Built-in model and baseline family | Default bounds on the natural parameters |
+|---|---|
+| Gaussian known variance: flat or Jeffreys | `mu`: [−1e6, 1e6] |
+| Poisson: flat or Jeffreys | `lambda`: [1e−6, 1e6]; Jeffreys still has density proportional to 1/√λ |
+| NIG / Midge: Jeffreys | `mu`: [−1e6, 1e6]; `sigma2` (variance): [1e−6, 1e6]; density proportional to 1/σ² with respect to dμ dσ² |
+| NIG: flat_mu_ig | Bound only `mu`; keep the proper inverse-gamma variance prior |
+
+No automatic change is made to the target, a proper baseline (including
+Bernoulli flat and Jeffreys), or a custom Stan prior. Morita's pre-data
+calculation uses a separate epsilon prior, not the posterior-matching baseline.
+
+```python
+result = epss("data/midge.json", model="nig", method="coverage", location=1.9,
+              baseline_truncation={"mu": [0, 4], "sigma2": [0.0001, 2]})
+print(result.attrs["settings"]["baseline_truncation"])
+```
+
+Partial overrides retain the default limits for omitted parameters. To retain
+the **original improper prior**, use `baseline_truncation=False` (YAML:
+`baseline_truncation: false`; CLI: `--baseline-truncation false`) and choose an
+admissible grid. Limiting the grid, unlike truncation, does not change the prior.
+An applied box is announced once per analysis and saved in `settings.json`
+with the original baseline, natural parameter names, limits and their origin.
+For a prior-swap experiment, compare the same two mathematical priors in
+both orientations: a baseline-only default does not automatically follow
+a prior when it becomes the target.
+
+Bounded baselines are supported for coverage-, Wasserstein- and moment-based
+matching on supported targets. NIG uses joint conditional draws (not clipping);
+very small acceptance is a numerical failure, not grounds to discard a path.
+The Lin and Clarke compact closed forms do **not** implement bounded baselines;
+such requests raise an error. Paper reproduction explicitly turns this policy
+off. Advanced manifests retain their specified laws. Custom Stan has a separate
+opt-in [common model support](docs/stan_posterior.md#bounded-analyses).
+
 ### When a retained sample cannot give a proper posterior
 
 For `coverage` and nested `moment`, the public Python, YAML and CLI interfaces
@@ -374,6 +492,13 @@ limit is per path (default 1000). Inspect `settings.json → path_admissibility`
 for the resolved policy, accepted/rejected counts and rejection records.
 On failure the same audit is available in `failure.json`. A numerical fit or
 moment-certification failure is not an invitation to redraw.
+
+A proper prior alone is not a general posterior or moment certificate. For
+the Gaussian scale preset with a half-t prior, a constant subset of size two
+or greater is still inadmissible. For nonempty Midge subsets the bounded NIG
+sampler retains the original proposal-admissibility and conservative moment
+checks. For custom Stan without an admissibility rule, the result reports
+`posterior_propriety: not verified` independently of numerical diagnostics.
 
 The automatic grids remain conservative. Explicit grids can include full CP
 deletion when both priors give proper empty-data posteriors and the model can

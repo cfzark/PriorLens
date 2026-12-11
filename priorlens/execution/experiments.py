@@ -157,7 +157,7 @@ def resolved_tasks(spec):
             if method.get("preset")=="clarke_empirical_exact":
                 required={"max_candidates"}  # sufficient-statistic banks; no posterior draws
             if method["name"]=="lin_kl": required={"paths"}
-            if method["name"] == "jones" and any(t.dimension == 2 and ("targets" not in method or t.id in method["targets"]) for t in targets):
+            if method["name"] == "jones" and any(t.dimension > 1 and ("targets" not in method or t.id in method["targets"]) for t in targets):
                 required.add("projections")
             if required - method.keys():
                 raise DefinitionError(f"Production method {method['id']} requires explicit {sorted(required - method.keys())}; tiny defaults are smoke-only")

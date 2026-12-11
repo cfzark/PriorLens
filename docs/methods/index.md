@@ -56,11 +56,11 @@ component overrides; resolved task files store the actual settings used.
 | Family | Posterior / prior representation | Target support |
 |---|---|---|
 | R/W | Certified coordinate moments | Scalar/joint; mean or median raw-risk reduction |
-| Jones | PPFs or samples/weighted points, finite second moments | Scalar W2 / bivariate sliced W2 |
+| Jones | PPFs or samples/weighted points, finite second moments | Scalar W2 / joint sliced W2 |
 | CP central | Quantiles/CDFs or weighted support | Scalar intervals / joint rectangles |
 | CP PDF-HDR | Target density/kernel and posterior support | Targets with an available density in their own coordinates |
 | CP KDE-HDR | Nonsingular weighted support | Scalar/joint KDE regions |
-| Lin–KL | Baseline joint predictive generator and analytic KL | Normal-known, Poisson–Gamma, Beta–binomial (scalar) |
+| Lin–KL | Baseline joint predictive generator and analytic KL; compact entry also offers kNN KL | Analytic: three scalar conjugates. Compact kNN: continuous scalar or full-dimensional joint targets with a predictive model. |
 | Clarke | Informative prior and candidate posterior densities | Density-supported targets, including specified focal protocol |
 | Morita | Epsilon prior and information construction | Version-specific model/prior/target combinations |
 

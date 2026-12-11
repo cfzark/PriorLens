@@ -27,7 +27,7 @@ class RiskComponents(unittest.TestCase):
         from priorlens.matching.risk_selection import signed_minimum
         self.assertEqual(signed_minimum([-3,-2,2],[1,0,0]),0)
         # Actual estimator: same posterior at all sample sizes (constant loss).
-        with patch('priorlens.methods.registry.risk_from_moments',return_value=1.):
+        with patch('priorlens.methods.moment.risk_from_moments',return_value=1.):
             for family,expected in [('reimherr',0),('wiesenfarth',0)]:
                 result, rows, _ = risk_matching(self.model,self.data,self.info,self.base,
                     self.target,self.method(family),[-1,0,1],PosteriorProvider(self.model),42)

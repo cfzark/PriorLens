@@ -4,8 +4,9 @@ For posterior computation, start with the [Stan-only Lupus example](stan_posteri
 write the model once in Stan and supply JSON observations plus YAML prior/target
 settings. Both NUTS and IS use that Stan definition. No Python adapter is needed.
 
-The sections below describe the existing general **EPSS** interface, which
-also supplies candidate-data operations and response generation.
+For an independent-row Stan regression, start with the [adapter-free compact
+EPSS interface](#compact-stan-experiments-without-a-python-adapter). The advanced
+manifest and custom resampling designs below use an explicit adapter.
 
 A model adapter connects the likelihood, priors, data operations and response
 generator to PriorLens. The Stan source supplies the corresponding NUTS model.
@@ -127,3 +128,57 @@ Lin's registered generators cover the built-ins listed in [models](models.md).
 For hierarchical models, collapsed local effects provide a common parameter
 space across candidate sizes. Other designs can implement a model-specific
 posterior interface.
+## Compact Stan experiments without a Python adapter
+
+From the package checkout:
+
+```python
+from priorlens import epss
+cfg = "examples/easy/regression/stan.yaml"
+epss(config=cfg, method="lin", lin_estimator="knn")
+epss(config=cfg, method="wasserstein", stan_finite_moments=2)
+epss(config=cfg, method="clarke", clarke_estimator="knn", candidates=[1, 2])
+epss(config=cfg, method="curvature", candidates=[0, 1, 2],
+     epsilon_prior={"prior_loc": [0,1], "prior_sd": [200,100]},
+     stan_prior_mean_field="prior_loc")
+```
+
+By default the compact interface compiles via BridgeStan and fits by IS.
+With `stan_backend="nuts"` it compiles once for CmdStan NUTS and reuses the
+executable for all candidate fits. A coverage-only call does not need
+BridgeStan in that mode. Other calls also compile the BridgeStan library once
+for parameter metadata, predictive draws or curvature, **not** for IS fits.
+See the [example with NUTS budgets](../examples/easy/regression/joint3_nuts.yaml).
+The defaults
+are `row_fields: [y,x]` if x is present, otherwise `[y]`. Name **every**
+other aligned field explicitly (e.g. `[y, age, dose]`); other inputs such
+as fixed hyperparameters are not subsetted. For predictions one row index
+is drawn with replacement per new unit and applied to all predictors.
+It is **not** a bootstrap of observed responses. The example Stan file contains:
+
+```stan
+generated quantities {
+  vector[N] y_rep;
+  for (i in 1:N)
+    y_rep[i] = normal_rng(beta[1] + beta[2] * x[i], sigma);
+}
+```
+
+Use `stan_response` for a different generated vector/array name. The
+generator must draw fresh scalar responses conditional on the supplied
+parameter and design, **not read y**. The data block receives a dummy y
+(default zero; `stan_response_placeholder` can specify a legal value).
+Keep preprocessing fixed. Lin draws the full parameter from the baseline
+posterior; Jones uses the target posterior; Morita draws it from the target
+prior. An observed-row bootstrap or deletion, and Clarke enumeration, do
+not require a generator. This contract does not infer an RNG from an
+arbitrary log likelihood, a cluster resampling unit, time-series order, or a
+changing-dimensional latent vector. Use an explicit adapter for other designs.
+
+For Jones or moment matching, `stan_finite_moments: 2` is the user's
+mathematical assertion for the compared targets on **all** candidate data;
+use 1 only for a rule requiring first moments alone. IS diagnostics do not
+certify these assumptions or posterior propriety. General Morita and Clarke
+require a model permitting N=0 whose empty-data kernel really is the
+proper target prior. Morita additionally needs an explicit proper weak
+prior and its common mean; see [block curvature](methods/morita.md).

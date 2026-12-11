@@ -35,8 +35,10 @@ def main():
     sub = p.add_subparsers(dest='command', required=True, metavar="COMMAND")
     easy = sub.add_parser("epss", help="Compare priors on one observed dataset")
     easy.add_argument("data", nargs="?")
-    for key in ("config","model","target","output"):
+    for key in ("config","model","output"):
         easy.add_argument("--"+key)
+    easy.add_argument("--target",type=lambda s: json.loads(s) if s.lstrip().startswith(("[","{")) else s,
+                      help='One parameter name or a JSON joint target, e.g. ["a","b","c"]')
     easy.add_argument("--targets", type=json.loads,
                       help='Multiple posterior-matching targets as JSON, e.g. \'["mu","sigma2",["mu","sigma2"]]\'')
     from priorlens.presets import METHODS
@@ -48,6 +50,10 @@ def main():
     easy.add_argument("--step", type=float)
     easy.add_argument("--reps", type=int,nargs="+",help="One shared count, or one count per method in order")
     easy.add_argument("--posterior-draws",type=int,help="Posterior sample points for target comparison (default 4096); not IS nodes or paths")
+    easy.add_argument("--sobol-power",type=int,help="Custom-model IS budget: use 2^power nodes per fit")
+    easy.add_argument("--stan-backend",choices=["importance","nuts"],help="Custom Stan EPSS posterior engine (default importance)")
+    easy.add_argument("--nuts-options",type=json.loads,help="JSON per-fit NUTS controls, e.g. '{\"chains\":4,\"sampling\":1000}'")
+    easy.add_argument("--projections",type=int,help="Sliced Wasserstein direction count for custom models (default 64)")
     easy.add_argument("--seed",type=int,help="Master seed for a new analysis (default 20260312)")
     easy.add_argument("--seed-scheme",choices=["sha256_64_v2","sha256_32_v1"],help="Compact default: sha256_64_v2; 32-bit mode for older non-paper runs")
     easy.add_argument("--paper-rep",type=int,help="Section 5 dataset ID (-1 for observed data), replay the model's production streams")
@@ -59,6 +65,8 @@ def main():
     easy.add_argument("--ig-paper-rep",type=int,help="Section 5.1 path design, 0 through 49; supply its dataset")
     easy.add_argument("--workers", type=int, help="Maximum local processes across methods and prior settings (default 1)")
     easy.add_argument("--invalid-path-policy", choices=["error","redraw_whole_path"])
+    easy.add_argument("--baseline-truncation", type=lambda s: s if s=="auto" else json.loads(s),
+                      help='auto, false, or natural-scale bounds as JSON, e.g. {"mu":[-10,10]}')
     easy.add_argument("--max-path-redraws", type=int, help="Maximum replacement proposals per path")
     easy.add_argument("--candidates",type=int,nargs="+",help="Explicit candidate sizes (use YAML for per-method grids)")
     easy.add_argument("--details", choices=["summary","paths","candidates"],
@@ -67,6 +75,15 @@ def main():
     easy.add_argument("--clarke-variant", choices=["full","baseline_only","each_own"])
     easy.add_argument("--clarke-alpha", type=float, help="Excluded mass for Clarke HDRs (default 0.05)")
     easy.add_argument("--lin-aggregation", choices=["select_then_average","average_then_select"])
+    easy.add_argument("--lin-estimator", choices=["analytic","knn"])
+    easy.add_argument("--clarke-estimator", choices=["analytic","knn"])
+    easy.add_argument("--clarke-max-fits", type=int, help="Maximum numerical baseline multiset fits across the grid (default 5000)")
+    easy.add_argument("--epsilon-prior", help="JSON/YAML file containing custom Morita weak-prior hyperparameters")
+    easy.add_argument("--stan-response", help="Stan predictive generated-quantity vector (default y_rep)")
+    easy.add_argument("--stan-prior-mean-field", help="Prior input field giving the full natural-coordinate mean for Morita")
+    easy.add_argument("--stan-finite-moments",type=int,choices=[1,2],help="User assertion for all compared target posteriors")
+    easy.add_argument("--cp-region", choices=["central","knn_hdr"])
+    easy.add_argument("--knn-k", type=int, help="Nearest-neighbour order for sample-based KL/HDR (default 5)")
     easy.add_argument("--moment-style", choices=["reimherr","wiesenfarth"])
     easy.add_argument("--reference", nargs="+", help="Moment reference: baseline_mean or numeric target coordinate(s)")
     easy.add_argument("--sampling", choices=["bootstrap","likelihood"])

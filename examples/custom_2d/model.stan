@@ -11,3 +11,8 @@ model {
   beta ~ normal(prior_loc, prior_sd);
   y ~ normal(beta[1] + beta[2] * x, sigma);
 }
+generated quantities {
+  vector[N] y_rep;
+  for (i in 1:N)
+    y_rep[i] = normal_rng(beta[1] + beta[2] * x[i], sigma);
+}

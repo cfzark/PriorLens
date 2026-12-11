@@ -108,6 +108,19 @@ def run_manifest(model, data, info, base, target, method, grid, provider, seed):
     if "epsilon_prior" not in method:
         raise DefinitionError("Morita requires explicit epsilon_prior; external baseline is not used")
     epsilon = method["epsilon_prior"]
+    if target.dimension < model.dimension:
+        # A marginal log-density Hessian is not the joint Hessian block.
+        # Keep the manifest's discrete minimum/tie convention.
+        if target.focal_unit_id or any(c.variable not in model.variables for c in target.coordinates):
+            raise DefinitionError("Generic Morita block requires named population parameter coordinates")
+        estimate=predictive_curve(model,data,info,epsilon,target,grid,method.get("prior_predictive_reps",16),
+                                  seed,method.get("hessian_step"))
+        diag=estimate["diagnostics"]
+        rows=[dict(m=row["m"],prior_curvature=diag["target_information"],
+                   candidate_curvature=row["information"],loss=row["loss"]) for row in diag["curve"]]
+        best=min(rows,key=lambda row:(row["loss"],row["m"]))
+        return dict(epss=best["m"],status="matched",boundary_rate=float(best["m"]==max(grid)),
+                    scope="fixed_nuisance_block",evaluation_point=diag["evaluation_point"]),rows,[]
     empty = model.subset(data, [])
     pprior = provider.fit(empty, info, seed)
     check_target_moments(model, empty, info, target, 1)

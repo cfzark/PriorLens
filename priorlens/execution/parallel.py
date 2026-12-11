@@ -20,7 +20,7 @@ def worker_count(requested, cells):
 
 
 def _block(request, chunk, directory):
-    from priorlens.easy import _run
+    from priorlens.execution.compact import _run
     return _run(**dict(request, output=directory, workers=1), _chunk=chunk)
 
 
@@ -70,7 +70,7 @@ def parallel_grid(request, methods, locs, count, dest, audit):
             report = f.attrs.pop("settings")
             if "lupus_is18_cells" in report:
                 audit.setdefault("lupus_is18_cells",[]).extend(report["lupus_is18_cells"])
-            for k in ("inference", "adapter_sha256", "stan_sha256", "lin", "clarke", "moment", "moment_targets"):
+            for k in ("inference", "adapter_sha256", "stan_sha256", "posterior_propriety", "lin", "clarke", "moment", "moment_targets"):
                 if k in report:
                     audit[k] = report[k]
             for k in ("path_admissibility", "rules", "candidates"):

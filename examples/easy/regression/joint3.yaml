@@ -1,0 +1,12 @@
+# Three coefficients matched jointly; beta[3] remains in the four-coefficient model.
+data: data.json
+stan: polynomial.stan
+row_fields: [y, x]
+target: ['beta[4]', 'beta[1]', 'beta[2]']
+interest: {prior_loc: [0,0,0,0], prior_sd: [1,1,1,1]}
+baseline: {prior_loc: [0,0,0,0], prior_sd: [10,10,10,10]}
+field: prior_loc.1
+method: coverage
+candidates: [0,1]
+reps: 2
+sobol_power: 13

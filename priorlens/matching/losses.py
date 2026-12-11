@@ -21,6 +21,9 @@ class Wasserstein:
     integration_rule: str = "quantile"
 
     def __call__(self, p, q):
+        dimension = p.values.shape[1]
+        if not dimension or q.values.shape[1] != dimension:
+            raise DefinitionError("Wasserstein needs matching, nonempty target dimensions")
         if self.integration_rule not in {"quantile", "empirical_sort"}:
             raise DefinitionError("Unknown Wasserstein integration rule")
         empirical = self.integration_rule == "empirical_sort"
@@ -42,11 +45,16 @@ class Wasserstein:
                 u = (np.arange(256) + .5) / 256
                 value = float(np.mean(np.abs(p.quantile(u) - q.quantile(u)) ** self.order) ** (1 / self.order))
         else:
-            if self.projection_rule == "random":
-                directions = np.random.default_rng(self.seed).normal(size=(self.projections, 2))
+            rule = self.projection_rule
+            if rule == "auto":
+                rule = "nig" if dimension == 2 else "random"
+            if rule == "random":
+                directions = np.random.default_rng(self.seed).normal(size=(self.projections, dimension))
                 directions /= np.linalg.norm(directions, axis=1, keepdims=True)
             else:
-                offset = .5 if self.projection_rule == "nig" else 0.
+                if dimension != 2:
+                    raise DefinitionError("Planar projection angles require a 2D target; use random directions")
+                offset = .5 if rule == "nig" else 0.
                 angles = (np.arange(self.projections) + offset) * np.pi / self.projections
                 directions = np.column_stack([np.cos(angles), np.sin(angles)])
             u = (np.arange(256) + .5) / 256

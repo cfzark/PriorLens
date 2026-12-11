@@ -165,8 +165,8 @@ class TargetSpec:
     focal_unit_id: str | None = None
 
     def __post_init__(self):
-        if len(self.coordinates) not in (1, 2):
-            raise DefinitionError("EPSS targets must have dimension 1 or 2 (model dimension is unrestricted)")
+        if not self.coordinates:
+            raise DefinitionError("An EPSS target must have at least one coordinate")
         if len({c.variable for c in self.coordinates}) != len(self.coordinates):
             raise DefinitionError("A joint target must not duplicate a variable")
 

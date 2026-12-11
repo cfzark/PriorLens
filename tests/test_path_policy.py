@@ -57,7 +57,7 @@ class PolicyTests(unittest.TestCase):
     def test_empty_proper_and_improper(self):
         base = dict(data={"y":[2.,4.]},model="normal_known",candidates=[0,2],reps=2)
         with self.assertRaises(InadmissiblePosterior):
-            epss(**base,invalid_path_policy="redraw_whole_path")
+            epss(**base,invalid_path_policy="redraw_whole_path",baseline_truncation=False)
         with patch("priorlens.methods.coverage.exact_terms", wraps=exact_terms) as compare:
             f = epss(**base,baseline=dict(family="normal",mean=5.,sd=3.))
             # At full deletion both varying distributions equal their PRIORS;
@@ -109,7 +109,7 @@ class PolicyTests(unittest.TestCase):
             if p["loc"][1] == 2 and len(d["y"])==2 and min(d["x"])>=0:
                 raise InadmissiblePosterior("prior-specific test constraint")
         adapter.check_posterior_admissibility = check
-        with patch("priorlens.easy.load_adapter",return_value=adapter):
+        with patch("priorlens.execution.compact_setup.load_adapter",return_value=adapter):
             table = epss(config=cfg,location=[1,2],step=1,reps=8,candidates=[0,4],
                          invalid_path_policy="redraw_whole_path")
         a = table.attrs["settings"]["path_admissibility"]["coverage"]

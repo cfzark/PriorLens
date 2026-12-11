@@ -13,6 +13,27 @@ REG = ROOT/"examples/easy/regression/curvature.yaml"
 
 
 class CustomCurvature(unittest.TestCase):
+    def test_high_dimensional_block_is_not_marginal_curvature(self):
+        from priorlens.methods.curvature import run_manifest
+        class Correlated:
+            variables=["a","b","c"]
+            dimension=3
+            curvature_design_fields=()
+            def validate_prior(self,p): pass
+            def prior_mean(self,p): return np.zeros(3)
+            def draw_prior(self,p,rng): return rng.multivariate_normal(np.zeros(3),p["V"])
+            def simulate(self,t,m,rng,design): return {"y":rng.normal(t[0],1,m)}
+            def subset(self,d,ix): return {"y":np.asarray(d["y"])[ix]}
+            def logprior(self,x,p): return -.5*((x@np.linalg.inv(p["V"]))*x).sum(axis=1)
+            def loglik(self,x,d):return -.5*((x[:,:1]-d["y"])**2).sum(axis=1)
+        V=np.array([[1,.8,0],[.8,1,0],[0,0,1]])
+        target=TargetSpec("a",(Coordinate("a"),))
+        m=Correlated()
+        result,rows,_=run_manifest(m,{"y":[0]},dict(V=V),None,target,
+            dict(preset="morita_curvature_v2",epsilon_prior=dict(V=100*V)),np.arange(5),None,11)
+        self.assertEqual(result["epss"],3)
+        self.assertAlmostEqual(rows[0]["prior_curvature"],1/(1-.8**2))  # marginal curvature would be 1
+
     def test_normal_curve_against_closed_form(self):
         folder = ROOT/"examples/custom_1d"
         opts = dict(model="user_normal", stan=folder/"model.stan", adapter=folder/"adapter.py",

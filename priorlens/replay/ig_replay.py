@@ -3,6 +3,7 @@ import numpy as np
 from scipy import special
 from scipy.integrate import cumulative_trapezoid
 from priorlens.core import digest, seed_for
+from priorlens.matching.losses import coverage_terms
 from priorlens.matching.risk_selection import signed_minimum
 from priorlens.replay.seeds import seed as lin_seed
 from priorlens.matching.paths import build_paths
@@ -134,7 +135,7 @@ def gaussian_cp(provider,data,info,base,k,orders,detail):
             subset=provider.model.subset(data,row[:n-m])
             for arm,p in enumerate((info,base)):
                 c[arm,:,h,j]=cross(full[arm],prepare(subset,p))
-    a,b=c[:,0],c[:,1]; loss=(.95-np.minimum(a,b))**2+(a-b)**2
+    a,b=c[:,0],c[:,1]; loss=coverage_terms(a,b)["loss"]
     return _finish(loss,[(loss[i],a[i],b[i]) for i in range(2)],k,len(orders),detail)
 
 def gaussian_jones(data,info,base,coord,grid,paths,rep):

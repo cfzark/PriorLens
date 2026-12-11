@@ -7,6 +7,8 @@ from scipy import stats
 from scipy.special import expit, logsumexp, digamma, polygamma
 
 from priorlens.core import DefinitionError, InadmissiblePosterior, NumericalFailure, Measure, Posterior
+from priorlens.models.scalar_conjugacy import posterior_law
+from priorlens.models.baseline_support import BoxBaseline
 
 
 SCHOOLS_Y = [28., 8., -3., 7., -1., 1., 18., 12.]
@@ -35,6 +37,11 @@ class BuiltinModel:
         self.unit = "school" if name == "eight_schools" else "observation"
 
     def validate_prior(self, prior):
+        if isinstance(prior, BoxBaseline):
+            self.validate_prior({k:v for k,v in prior.items() if k!="_support_box"})
+            return prior
+        if "_support_box" in prior:
+            raise DefinitionError("Use baseline_truncation to specify baseline bounds")
         allowed = {"normal_known": {"normal", "flat", "jeffreys"}, "poisson_gamma": {"gamma", "flat", "jeffreys"},
                    "beta_binomial": {"beta", "flat", "jeffreys"}, "nig": {"nig", "flat_mu_ig", "jeffreys"},
                    "eight_schools": {"schools"}, "lupus_logistic": {"student_t"}}
@@ -123,9 +130,13 @@ class BuiltinModel:
         """Mathematical feasible domain; deliberately independent of the backend."""
         n = len(data["y"])
         family = prior["family"]
+        if isinstance(prior, BoxBaseline) and n == 0:
+            return  # Exact normalized bounded prior, no unbounded proposal required.
         if self.name == "nig" and family != "nig":
             if n == 0 or (family == "jeffreys" and (n < 2 or np.ptp(data["y"]) == 0)):
-                raise InadmissiblePosterior("Improper NIG candidate posterior")
+                why = ("Bounded NIG backend requires an admissible unbounded proposal for a nonempty subset"
+                       if isinstance(prior,BoxBaseline) else "Improper NIG candidate posterior")
+                raise InadmissiblePosterior(why)
         if self.name in {"normal_known", "poisson_gamma"} and n == 0 and family in {"flat", "jeffreys"}:
             raise InadmissiblePosterior("Improper empty-data baseline posterior")
 
@@ -216,6 +227,23 @@ class BuiltinModel:
 
     def logprior(self, theta, prior):
         theta = np.atleast_2d(theta)
+        if isinstance(prior, BoxBaseline):
+            raw = {k:v for k,v in prior.items() if k!="_support_box"}
+            inside = np.ones(len(theta), dtype=bool)
+            log_z = 0.
+            for name,(lo,hi) in prior["_support_box"].items():
+                x = theta[:,self.variables.index(name)]
+                inside &= (lo<=x) & (x<=hi)
+                if name=="sigma2":
+                    log_z += np.log(np.log(hi)-np.log(lo))
+                elif name=="lambda" and raw["family"]=="jeffreys":
+                    log_z += np.log(2*(hi-lo)/(np.sqrt(hi)+np.sqrt(lo)))
+                else:
+                    log_z += np.log(hi-lo)
+            lp = np.full(len(theta),-np.inf)
+            if inside.any():
+                lp[inside] = self.logprior(theta[inside],raw)-log_z
+            return lp
         family = prior["family"]
         if self.dimension == 1:
             x = theta[:, 0]
@@ -256,6 +284,10 @@ class BuiltinModel:
         return np.where(np.isfinite(value), value, -np.inf)
 
     def optimized(self, data, prior, settings=None, seed=123):
+        if isinstance(prior, BoxBaseline):
+            from priorlens.inference.bounded import ScalarBoxPosterior, NIGBoxPosterior
+            self.check_posterior_admissibility(data, prior)
+            return (NIGBoxPosterior if self.name=="nig" else ScalarBoxPosterior)(self,data,prior)
         from priorlens.inference.quadrature import SchoolPosterior, logistic_posterior
         if self.dimension == 1 or self.name == "nig":
             return ConjugatePosterior(self, data, prior)
@@ -286,33 +318,9 @@ class ConjugatePosterior(Posterior):
         y = np.asarray(data["y"], dtype=float)
         n, total = len(y), float(y.sum())
         name, family = model.name, prior["family"]
-        if name == "normal_known":
-            if family not in {"normal", "flat", "jeffreys"}:
-                raise DefinitionError("Normal conjugacy requires normal/flat/Jeffreys prior")
-            prec0 = 0. if family in {"flat", "jeffreys"} else 1 / prior["sd"] ** 2
-            precision = prec0 + n / model.options.get("sigma", 1.) ** 2
-            if precision <= 0:
-                raise InadmissiblePosterior("Improper empty-data posterior")
-            mean = ((prior.get("mean", 0) * prec0) + total / model.options.get("sigma", 1.) ** 2) / precision
-            # Preserve the historical operation order for bitwise path RNG replay.
-            if family in {"flat", "jeffreys"}:
-                self.rv = stats.norm(float(np.mean(y)), model.options.get("sigma", 1.) / np.sqrt(n))
-            else:
-                mean = (1 / precision) * (n * (float(np.mean(y)) if n else 0.) / model.options.get("sigma", 1.) ** 2 + prior["mean"] / prior["sd"] ** 2)
-                self.rv = stats.norm(mean, np.sqrt(1 / precision)) if n else stats.norm(prior["mean"], prior["sd"])
-        elif name == "poisson_gamma":
-            if family not in {"gamma", "flat", "jeffreys"}:
-                raise DefinitionError("Poisson conjugacy requires gamma/flat/Jeffreys prior")
-            a = prior.get("shape", 0.5 if family == "jeffreys" else 1.) + total
-            b = prior.get("rate", 0.) + n
-            if a <= 0 or b <= 0:
-                raise InadmissiblePosterior("Improper gamma posterior")
-            self.rv = stats.gamma(a, scale=1 / b)
-        elif name == "beta_binomial":
-            if family not in {"beta", "flat", "jeffreys"}:
-                raise DefinitionError("Binomial conjugacy requires beta/flat/Jeffreys prior")
-            base = .5 if family == "jeffreys" else 1.
-            self.rv = stats.beta(prior.get("a", base) + total, prior.get("b", base) + n * model.options.get("trials", 20) - total)
+        if name in {"normal_known", "poisson_gamma", "beta_binomial"}:
+            self.rv = posterior_law(model, prior, n, total,
+                                    observed_mean=float(np.mean(y)) if n and name == "normal_known" else 0.)
         else:
             if family not in {"nig", "flat_mu_ig", "jeffreys"}:
                 raise DefinitionError("NIG conjugacy requires nig/flat_mu_ig/Jeffreys prior")

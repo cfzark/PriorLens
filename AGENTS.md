@@ -14,7 +14,8 @@ relevant method page before editing. Keep the package portable and standalone.
 - Distinguish posterior computation from pseudo-data generation.
 - The Stan-only posterior command takes Stan/JSON/YAML; general is NUTS and
   importance is BridgeStan IS. Keep its schema distinct from the EPSS runner,
-  which still uses built-ins or adapters for data operations and generation.
+  which uses built-ins or explicit adapters; the compact entry can instead
+  resample aligned design rows and execute the Stan response RNG directly.
 - Preserve aligned row IDs/design metadata and the declared EPSS unit.
 - Use fresh outputs for new runs and the common missing-task recovery workflow
   for resumption. Preserve completed results and failed-attempt evidence.

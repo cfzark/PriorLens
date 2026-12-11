@@ -66,8 +66,8 @@ def density_hdr_region(measure, alpha=.05):
     if not np.isfinite(alpha) or not 0 < alpha < 1:
         raise DefinitionError("alpha must lie in (0,1)")
     dimension = measure.values.shape[1]
-    if dimension not in (1, 2):
-        raise DefinitionError("PDF HDR supports scalar and 2D targets")
+    if dimension < 1:
+        raise DefinitionError("PDF HDR requires at least one coordinate")
     log_density = measure.logpdf if measure.logpdf is not None else measure.log_kernel
     if log_density is None:
         raise DefinitionError("pdf_hdr requires a target logpdf or log_kernel; "

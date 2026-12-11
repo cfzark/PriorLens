@@ -16,6 +16,10 @@ construction, and `optimized` selects how its posteriors are computed.
 
 ## Built-in model names
 
+These families specify the underlying kernels. The compact public entry adds
+[baseline-only support defaults](../README.md#default-support-for-known-improper-baselines)
+for the known improper cases; paper reproduction and advanced manifests do not.
+
 | model.name | Likelihood | Natural parameters | Data | EPSS unit | Optimized posterior |
 |---|---|---|---|---|---|
 | normal_known | y_i ~ Normal(mu, sigma²) | mu | y | observation | Normal conjugacy |
@@ -146,6 +150,8 @@ affine coefficient coordinates; marginal coefficient examples use central region
 ## Model–method map
 
 The Lin column below describes KL-based matching. The Jones and Morita columns include advanced presets. Public Lupus curvature uses the fixed predictor design.
+The table lists manifest options; the compact entry additionally provides
+[kNN KL](methods/lin.md) and [kNN HDR](methods/cp.md) for continuous targets.
 
 | Model | R/W | Jones | CP | Lin–KL | Versioned Morita |
 |---|---|---|---|---|---|

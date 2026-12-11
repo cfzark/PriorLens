@@ -12,7 +12,7 @@ def _settings(impl,provider,info,rule,reps):
     from priorlens.replay.paper_numerics import JonesNumerics
     s=provider.settings
     spec=resolve_method(dict(preset=rule,paths=reps,posterior_draws=s["posterior_draws"],
-        projections=64,projection_rule="nig",quantile_grid_size=s.get("jones_quantiles",2000)))
+        projections=s.get("projections",64),projection_rule="auto",quantile_grid_size=s.get("jones_quantiles",2000)))
     numerical=(JonesNumerics(impl.name,s,info.get("mu0",info.get("tau_scale")))
         if "geometry_rep" in s or "lupus_paper_rep" in s else None)
     return spec,numerical

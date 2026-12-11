@@ -38,7 +38,7 @@ class DetailTests(unittest.TestCase):
         keys = ["coverage","wasserstein","lin","moment","clarke","curvature"]
         grid = {k:([1,2] if k=="clarke" else [-1,0,1] if k in ("lin","moment") else [0,1,2]) for k in keys}
         opts = dict(data={"y":[-1.,0.,1.,2.]},model="normal_known",location=[0,1],step=1,reps=4,
-                    method=keys,candidates=grid,seed=37)
+                    method=keys,candidates=grid,seed=37,baseline_truncation=False)
         summary = epss(**opts)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)/"archive"

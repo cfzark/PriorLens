@@ -34,12 +34,15 @@ The low-level Wasserstein object accepts order=1 or2; Jones uses order2.
 squared: true returns the squared distance. The PPF integration and finite
 cloud calculations have their respective integration and sampling errors.
 
-## Bivariate targets
+## Joint targets
 
 Joint comparisons use sliced W2: project onto directions, average the
 one-dimensional squared distances, then take the square root.
 projection_rule: random uses seeded random unit directions;
-projection_rule: nig uses equally spaced angles with a fixed half-step offset.
+projection_rule: nig uses equally spaced angles with a fixed half-step offset
+in two dimensions only. The compact entry retains those angles for pairs and
+uses seeded random unit vectors in all target coordinates above dimension two.
+Repeat with more projections to check close candidate distances.
 projections sets the direction count. Cloud projections use 256 midpoint
 quantiles, or sorted pairing under empirical_sort.
 

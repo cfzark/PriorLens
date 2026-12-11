@@ -66,7 +66,8 @@ posterior density. These are the whole-vector and block constructions of
 [Morita et al. (2008), Section 3](https://pmc.ncbi.nlm.nih.gov/articles/PMC3081791/),
 respectively Algorithm 1 for the whole vector and one block of Algorithm 2
 for a subvector. Run once per block of a partition. The public interface
-accepts one or two target coordinates; nuisance coordinates remain in the model.
+accepts any nonempty block of distinct natural coordinates (optionally scaled);
+nuisance coordinates remain in the model.
 
 Specify a proper `interest` and a proper, weak `epsilon_prior` with the
 same finite full mean. For a location sweep, `epsilon_field: loc.1`, for
@@ -107,3 +108,31 @@ another step size and increase `reps`. Each cell in
 includes the observed candidate grid, information, MC standard error of the
 mean information, loss, and discrete selection. A false `match_bracketed`
 indicates that interpolation found no crossing; the grid is not extrapolated.
+
+### Stan without a Python adapter
+
+Supply `epsilon_prior` explicitly as a hyperparameter mapping or a JSON/YAML
+file (relative to the run YAML). It is not the posterior-matching baseline.
+Declare `stan_prior_mean_field`: the field in both prior inputs containing
+their exact full mean in the order of the natural Stan parameters (e.g.
+`prior_loc` for independent Normals). A location parameter is not
+automatically a mean. For a sweep, move the matching `epsilon_field` too.
+The check compares the declared means; it does not derive them from the Stan
+program or certify propriety. Include `y_rep` for prior-predictive simulation.
+
+For a block J the information is the trace of the J,J block of the negative
+log-density Hessian, evaluated at the **full target-prior mean**, with
+nuisance coordinates fixed there. This is not curvature of a marginalized
+posterior, nor a Schur complement. Fixing nuisance coordinates applies to
+**derivatives only**: predictive draws include all nuisance parameters.
+The Stan route samples the proper target prior at N=0 using the chosen
+backend (checked IS by default, or CmdStan NUTS),
+and obtains log likelihood as the difference of the nonempty and empty
+Stan kernels at the same natural parameter and prior. It requires a
+fixed-dimensional model, a genuine prior-only empty-data kernel, smooth
+interior coordinates, and a likelihood independent of the prior settings.
+No experimental patient outcomes enter the information calculation.
+The generic advanced-manifest subvector entry likewise requires the
+block-curvature model hooks; if unavailable it errors rather than using
+a marginal density in place of the joint block. Named paper presets keep
+their original definitions.

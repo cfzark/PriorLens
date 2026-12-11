@@ -4,12 +4,15 @@
 
 ```python
 from priorlens import epss
-epss({"y": [-1, 0, 1]}, model="normal_known", method="clarke",
+epss({"y": [-1, 0, 1]}, model="normal_known", method="clarke", baseline_truncation=False,
      clarke_variant="each_own", location=2)
-epss({"y": [0, 2, 5]}, model="poisson_gamma", method="clarke",
+epss({"y": [0, 2, 5]}, model="poisson_gamma", method="clarke", baseline_truncation=False,
      baseline={"family": "jeffreys"}, interest={"family":"gamma","shape":4,"rate":2})
 ```
 
+These examples retain the original improper baseline, with positive sample sizes
+that yield proper posteriors. The HDR restrictions below are part of the KL
+discrepancy; they do not truncate or normalize an improper baseline prior.
 The CLI and YAML accept the same choices (CLI: `--clarke-variant` and
 `--clarke-alpha`). Let P be the baseline posterior on a candidate multiset,
 Q the unupdated target prior, and A and B their own 95% HDRs (default
@@ -48,7 +51,32 @@ python plotting/reproduce_clarke.py --simulations ../PriorEffect/simulations --o
 The script checks selected sizes, status, minimum loss and displayed means
 against the reference tables and requires a fresh output directory.
 
-## Retained common-region research presets
+## Exhaustive numerical KL (compact entry)
+
+The compact entry also supports `clarke_estimator="knn"` for **full KL only**.
+This is the default when a caller explicitly selects three or more target
+coordinates. The research central-truncated KL tensor quadrature is restricted
+to one or two coordinates; it does not silently fall back to full KL.
+This uses exactly the same nearest-neighbour KL estimator as Lin, but P
+is now the baseline posterior on an observed-row multiset, and Q is the
+**unupdated proper target prior**, evaluated at N=0. There is no predictive
+path or averaging over paths. Numerical failures stop the search; they are
+not the paper's infinite-KL display convention. Mathematically inadmissible
+multisets identified by the model are excluded and counted. A limitation of
+a bounded-posterior sampler does not qualify as a mathematical exclusion.
+
+**Nonconjugate exhaustive search can be very time consuming.** With n rows
+and candidate size m there are binom(n+m-1,m) multiset fits per prior
+setting, even when rows have the same response. Predictors and outcomes stay
+together. A preflight warns and refuses a request over `clarke_max_fits`
+(default 5000 baseline fits summed across sizes and prior settings). Specify
+a small positive grid first. The reported minimum is the smallest *estimated*
+KL: searching many noisy values favors downward fluctuations. Check the
+winner against a larger cloud budget or independent seed. A finite kNN
+estimate cannot establish absolute continuity. CP-HDR uses neighbour radii
+for a coverage region, **not** this KL objective.
+
+## Retained common-region research presets (advanced manifest)
 
 For each candidate size m, enumerate observed-row multisets with replacement.
 Construct the baseline posterior P and compare it with informative prior Q in

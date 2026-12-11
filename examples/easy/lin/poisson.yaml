@@ -3,6 +3,7 @@
 data: counts.json
 model: poisson_gamma
 method: lin
+baseline_truncation: false  # Original unbounded paper comparison.
 interest: {family: gamma, shape: 0.5, rate: 0.1}
 baseline: {family: jeffreys}
 reps: 1000

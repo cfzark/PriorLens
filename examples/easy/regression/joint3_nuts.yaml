@@ -1,0 +1,13 @@
+# Same model, priors and target as joint3.yaml; only the fitting backend changes.
+data: data.json
+stan: polynomial.stan
+row_fields: [y, x]
+target: ['beta[4]', 'beta[1]', 'beta[2]']
+interest: {prior_loc: [0,0,0,0], prior_sd: [1,1,1,1]}
+baseline: {prior_loc: [0,0,0,0], prior_sd: [10,10,10,10]}
+field: prior_loc.1
+method: coverage
+candidates: [0,1]
+reps: 2
+stan_backend: nuts
+nuts_options: {chains: 4, parallel_chains: 1, warmup: 500, sampling: 1000}

@@ -32,7 +32,7 @@ class ParallelEPSS(unittest.TestCase):
 
     def test_all_methods_joint_grid(self):
         self.paired(dict(data={"y":[-1.,-.2,.3,1.]}, model="normal_known",
-            method=["coverage","moment","wasserstein","lin","curvature","clarke"],
+            method=["coverage","moment","wasserstein","lin","curvature","clarke"],baseline_truncation=False,
             candidates={"coverage":[0,1],"moment":[-1,0,1],"wasserstein":[0,1],
                         "lin":[-1,0,1],"curvature":[0,5,10],"clarke":[2,3]},
             location=[0,1], step=.5, reps=4))

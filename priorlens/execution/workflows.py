@@ -5,7 +5,7 @@ import pandas as pd
 from priorlens.core import DefinitionError, TargetSpec, digest, write_json, seed_scope
 from priorlens.execution.experiments import load_spec, resolved_tasks, model_for, runtime_fingerprint
 from priorlens.inference.provider import PosteriorProvider
-from priorlens.methods.registry import risk_matching
+from priorlens.methods.moment import risk_matching
 from priorlens.matching.risk_selection import signed_minimum
 
 

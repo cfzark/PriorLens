@@ -27,8 +27,8 @@
     "priorlens/matching/central_tkl.py": {
       "source": "v2/src/prioreffect_v2/central_tkl.py",
       "source_sha256": "ce17a17c7cdaacacfafcdb5a84eb311df74e0f9455e4796f152d49efab673503",
-      "release_sha256": "6d893fef016da1d3aac1deac3e9011de0d78cec490a35253d6c8e1233e21b5eb",
-      "change": "Imports relocated into priorlens."
+      "release_sha256": "2551859918a1d40c305c6f7a068e339da97bb64946edef7baded78e60138a6aa",
+      "change": "Imports relocated into priorlens. Keep tensor-product integration restricted to 1D/2D."
     },
     "priorlens/execution/cli.py": {
       "source": "v2/src/prioreffect_v2/cli.py",
@@ -39,20 +39,20 @@
     "priorlens/core.py": {
       "source": "v2/src/prioreffect_v2/core.py",
       "source_sha256": "454108cffc40f54803a4a4e8c520e1161135a5e01fa76e5fddd295184580566d",
-      "release_sha256": "454108cffc40f54803a4a4e8c520e1161135a5e01fa76e5fddd295184580566d",
-      "change": "none"
+      "release_sha256": "08d3f9a8610299af92e0c45f02012ea9087ba43b7002aba920766b756ac4d41b",
+      "change": "Accept any nonempty set of distinct target coordinates."
     },
     "priorlens/matching/density_hdr.py": {
       "source": "v2/src/prioreffect_v2/density_hdr.py",
       "source_sha256": "0d4f30de6e25da5d39bcb0c01b935ef8b607082962b5cd858b977bed66170696",
-      "release_sha256": "61e3cf37e46edd94c08c088e67d355ec4326a413887c9121c7881e4e64708fcf",
-      "change": "Imports relocated into priorlens."
+      "release_sha256": "ffee4b3882969f6be7f5280f145d0d8cc3eb833dd95a0ad039d85614096b6a52",
+      "change": "Imports relocated into priorlens. Rank target densities for any positive target dimension."
     },
     "priorlens/execution/experiments.py": {
       "source": "v2/src/prioreffect_v2/experiments.py",
       "source_sha256": "96ac43be8921d85d782ad68caac5b193bd07898fac5158e511b9b546cf57ab68",
-      "release_sha256": "c4e894993ff196fc2095c9a82cccac40565969551b31ae151ec4431912dd61be",
-      "change": "Packaged Stan lookup, Lin signed grids and shared-target dispatch, paired path seeds for paper Lin KL and CP subsample deletion, exact Clarke and Lin KL exempt from posterior-draw budget. Imports relocated into priorlens. Fingerprint the installed package sources and Stan resources. Retire exploratory method dispatch/dependencies; preserve paper computations."
+      "release_sha256": "3d4d0e5919ec74240e84e0effa2227cbb610efae90a2c7c9a1c290ffb09d4ad8",
+      "change": "Packaged Stan lookup, Lin signed grids and shared-target dispatch, paired path seeds for paper Lin KL and CP subsample deletion, exact Clarke and Lin KL exempt from posterior-draw budget. Imports relocated into priorlens. Fingerprint the installed package sources and Stan resources. Retire exploratory method dispatch/dependencies; preserve paper computations. Require a production Jones projection budget for any joint target."
     },
     "priorlens/matching/focal.py": {
       "source": "v2/src/prioreffect_v2/focal.py",
@@ -69,20 +69,20 @@
     "priorlens/matching/losses.py": {
       "source": "v2/src/prioreffect_v2/losses.py",
       "source_sha256": "f2ef5b236663ba56fb64f0d93fefc3eb362a472a1db341f2cfff611adae0ca1b",
-      "release_sha256": "b73f9859cac95128795988ffb2c32a676147a48f1b13c222b3a9f349078e13ce",
-      "change": "Imports relocated into priorlens."
+      "release_sha256": "6b668a0d289e93930ff56c256d46233510a811a89c0695bc6e7a4286b8375140",
+      "change": "Imports relocated into priorlens. Preserve planar directions; support dimension-matched seeded spherical projections."
     },
     "priorlens/methods/registry.py": {
       "source": "v2/src/prioreffect_v2/methods.py",
       "source_sha256": "228db0c740812306797cea85ff0d78e4f42615e1518419f37b0a78179645bd63",
-      "release_sha256": "0922450f8b4266079594704b98951bd06b83b3d8c46894dda97a3fe0fe8011a5",
-      "change": "Separate paper Lin KL and Clarke; split-zero risk selection; paired CP RNG; grid-wide risk reuse and multiple Jones targets. Stream Lupus IS18 fits, bound target caches, and allow explicit Section 5 Jones features and raw risk arithmetic without changing selectors. Imports relocated into priorlens. Retire exploratory method dispatch/dependencies; preserve paper computations. Delegate Jones and Morita to their method modules."
+      "release_sha256": "c6c7589b3301c4cb2ab9f4dc19748cab4356c8d61968fb2c2899d6012c292ea0",
+      "change": "Separate paper Lin KL and Clarke; split-zero risk selection; paired CP RNG; grid-wide risk reuse and multiple Jones targets. Stream Lupus IS18 fits, bound target caches, and allow explicit Section 5 Jones features and raw risk arithmetic without changing selectors. Imports relocated into priorlens. Retire exploratory method dispatch/dependencies; preserve paper computations. Delegate Jones and Morita to their method modules. Dispatch risk matching and Clarke to their method modules; original manifest names retained."
     },
     "priorlens/models/builtin.py": {
       "source": "v2/src/prioreffect_v2/models.py",
       "source_sha256": "f18cda20d2b4edd8ec9df3a08d045282038f7dbfc867b1dac19ce9a8b03d3bd0",
-      "release_sha256": "7c5b181093dd0f0b8e028c052494aab25af380ad0a7490a9ae03161b0e6a1a2f",
-      "change": "Imports relocated into priorlens."
+      "release_sha256": "2d324f6bd27258ad4dc5925ab7ad8babc7e0b479ed53b92e50498dd7dc43ddc3",
+      "change": "Compact known-improper baseline support: normalized restricted kernel and bounded posterior routing. Unboxed formulas and paper replay unchanged. Delegate scalar conjugate updates to scalar_conjugacy while preserving Gaussian observed-fit arithmetic."
     },
     "priorlens/matching/moments.py": {
       "source": "v2/src/prioreffect_v2/moments.py",
@@ -111,8 +111,8 @@
     "priorlens/matching/regions.py": {
       "source": "v2/src/prioreffect_v2/regions.py",
       "source_sha256": "214ed5bc7122f6003d8c368b3c80771276ad88be3dda3f08301375d197dd36e8",
-      "release_sha256": "9f118500d1c1eb9ae6621a0057b6ec84ceca17c70d3204240d982fafc11de356",
-      "change": "Imports relocated into priorlens."
+      "release_sha256": "362debe30eb20de3c12045a196d6c143ef0a70edaf0b969a927ba91befb05458",
+      "change": "One rectangle calibration for both evaluators; optional exact membership caching from matching/coverage_measures.py. Bounds, comparisons and iteration count retained. Calibrate joint central rectangles for any positive target dimension."
     },
     "priorlens/matching/risk_components.py": {
       "source": "v2/src/prioreffect_v2/risk_components.py",
@@ -152,23 +152,34 @@
     }
   },
   "added_modules": {
+    "priorlens/models/baseline_support.py": "Role- and model-specific natural support policy, independent of candidate grids and paper replay.",
+    "priorlens/inference/bounded.py": "Restricted normal/Gamma posteriors, normalized empty-data power laws and conditional sampling of joint NIG under a fixed box.",
     "priorlens/replay/paper_numerics.py": "Section 5.2--5.4 production cohort hashes, posterior-point streams, projection/quantile conventions, central coverage and raw posterior MSE from the midge_jones_crn, schools_natural, anchored-deletion and lupus54 campaigns.",
-    "priorlens/methods/lin_kl.py": "Fresh baseline-predictive nested KL matching with paired paths, both aggregation orders, exact signed ties and optional path diagnostics from the original loss bank.",
+    "priorlens/methods/lin_kl.py": "Nested predictive KL with analytic or opt-in kNN scores, paired paths, common aggregation and tie rules.",
+    "priorlens/matching/neighbors.py": "Continuous-target kNN KL, split-calibrated HDR and weighted IS cloud thinning for the compact interface.",
     "priorlens/execution/details.py": "Optional streamed compressed path and candidate diagnostics for the compact entry point.",
     "priorlens/matching/path_policy.py": "Compact-entry feasibility and whole-path proposals; can replay accepted bootstrap indices or generate the Section 5.2 prefix-first stream (reproducibility/midge_grid_20261205/nested_r_frozen.py).",
     "priorlens/models/scale_prior.py": "Independent mean, IG(epsilon,epsilon) variance and half-t SD: v2/scripts/gaussian_ig_cp.py and eight_schools_ig_simulation.py; includes stable log-scale prior-only endpoints.",
     "priorlens/replay/ig_replay.py": "Section 5.1 archived streams and opt-in quadrature: gaussian_ig_jr.py full-data Gaussian reference and sufficient-statistic augmentation, source-factorized schools augmentation, and ig_nested_r_20261205/run_gaussian_redraw_frozen.py raw Gaussian risk quadrature and bootstrap rows; ig_baseline25_20261207/run.py half-t scale and empty-data endpoint.",
     "priorlens/inference/count_provider.py": "Bounded IS18 count reuse and optional frozen Section 5.4 rank, design and Sobol seed schedules from reproducibility/lupus54_full_20261206/run.py and lupus54_is18_20261206/preflight.py.",
-    "priorlens/methods/clarke_exact.py": "Gaussian and Poisson empirical multiset matching, including Gaussian one-density and each-own-HDR truncation, per collaborator figure definitions.",
+    "priorlens/methods/clarke_exact.py": "Analytic, kNN, and manifest empirical multiset Clarke matching.",
     "priorlens/methods/curvature.py": "Morita public adapter, built-in fixed-design logistic rule, model-specific preset dispatch and advanced explicit-epsilon curvature.",
-    "priorlens/easy.py": "Curated public workflow and output handling; delegates Jones and pre-data curvature to their method modules.",
-    "priorlens/presets.py": "Public family labels, built-in priors and inclusive location grid.",
+    "priorlens/easy.py": "Compact Python/YAML facade; delegates execution without altering public arguments.",
+    "priorlens/presets.py": "Public family labels, built-in priors, location and candidate grids, and compact target aliases.",
+    "priorlens/models/truncation.py": "Optional fixed bounds on scalar natural parameters for standalone Stan; no change to paper replay.",
     "priorlens/methods/coverage.py": "Paper two-arm subsample deletion; role-independent fits, symmetric ties and exact scalar conjugate fast path. Legacy selector unchanged.",
-    "priorlens/inference/stan_rows.py": "Row-subset Stan coverage adapter using the existing BridgeStan importance inference kernel.",
-    "priorlens/inference/stan_posterior.py": "Standalone Stan/JSON/YAML posterior workflow with CmdStan NUTS and BridgeStan IS; retained EPSS numerical kernels unchanged",
+    "priorlens/inference/stan_rows.py": "Stan row kernels with checked BridgeStan IS or CmdStan NUTS, transient per-fit chains and backend-specific diagnostics.",
+    "priorlens/inference/stan_experiment.py": "Adapter-free row experiments: empirical design and Stan response RNG, prior-only fitting and conditional-block curvature.",
+    "priorlens/inference/stan_posterior.py": "Standalone Stan/JSON/YAML posterior workflow; shares all-parameter NUTS diagnostics and optional post-diagnostic chain thinning with the compact EPSS backend.",
     "priorlens/inference/lupus_batch.py": "Python port of the grouped count likelihood, Student-t log posterior and damped Newton mode kernels.",
     "priorlens/matching/coverage_measures.py": "Central region and reciprocal coverage primitives extracted from the predictive-coverage research implementation; no predictive-data method.",
     "priorlens/replay/seeds.py": "The original SHA256 seed tag for exact replay, independent of the retired method.",
-    "priorlens/methods/wasserstein.py": "Jones compact and manifest routes, including shared-target evaluation and paper replay. Retains source-factorized streams and pathwise selection."
+    "priorlens/methods/wasserstein.py": "Jones compact and manifest routes, including shared-target evaluation and paper replay. Retains source-factorized streams and pathwise selection.",
+    "priorlens/models/scalar_conjugacy.py": "Vectorized unbounded scalar updates shared by fitted models, CP and Lin; preserves historical summation order.",
+    "priorlens/execution/compact.py": "Compact request dispatch and result publication; distinct from advanced manifests.",
+    "priorlens/execution/compact_setup.py": "Resolve compact model, target, estimator and posterior settings.",
+    "priorlens/execution/compact_paths.py": "Build the shared admissible paths and nested risk banks for a prior grid.",
+    "priorlens/replay/compact_settings.py": "Paper replication identifiers, streams and allowed candidate ranges.",
+    "priorlens/methods/moment.py": "Compact moment options and reduction plus the shared manifest risk bank evaluator."
   }
 }

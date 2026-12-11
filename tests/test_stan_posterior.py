@@ -191,6 +191,10 @@ class StanPosteriorTests(unittest.TestCase):
             self.assertEqual(diag['ess_tail'], 500)
             self.assertTrue(diag['converged'])
             np.testing.assert_array_equal(p[:4], Fit().draws()[:, 0, 1:3])
+            p,_,_,diag,_=_nuts_draws(stan,{},dict(chains=2,warmup=10,sampling=4,thin=2),123,
+                                     Path(d)/'thinned',[target])
+            np.testing.assert_array_equal(p[:2],Fit().draws()[::2,0,1:3])
+            self.assertEqual(diag['ess_tail'],500)
 
     @unittest.skipUnless(os.getenv('PRIORLENS_STAN_TEST_LIBRARY'), 'Set compiled library for Stan integration test')
     def test_actual_stan_density_matches_builtin_lupus(self):

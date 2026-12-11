@@ -2,6 +2,7 @@
 import numpy as np
 from scipy.special import betaln, digamma, gammaln
 from priorlens.core import DefinitionError, NumericalFailure
+from priorlens.models.scalar_conjugacy import posterior_parameters
 from priorlens.matching.risk_selection import signed_minimum
 
 ORDERS = ("select_then_average", "average_then_select")
@@ -24,20 +25,7 @@ def validate_target(model,target):
 
 def posterior(model, prior, n, total):
     """Normal mean/variance, Gamma shape/rate, or the two Beta shapes."""
-    family = prior["family"]
-    if model.name=="normal_known":
-        var = model.options.get("sigma",1.)**2
-        precision = 1/prior["sd"]**2 if family=="normal" else 0.
-        v = 1/(precision+n/var)
-        return (prior.get("mean",0)*precision+total/var)*v, v
-    if model.name=="poisson_gamma":
-        a,b=(prior["shape"],prior["rate"]) if family=="gamma" else (.5 if family=="jeffreys" else 1.,0.)
-        return total+a, n+b
-    if model.name=="beta_binomial":
-        offset=.5 if family=="jeffreys" else 1.
-        a,b=(prior["a"],prior["b"]) if family=="beta" else (offset,offset)
-        return total+a, n*model.options.get("trials",20)-total+b
-    raise DefinitionError("Unsupported Lin KL model")
+    return posterior_parameters(model, prior, n, total, failures_first=True)
 
 
 def predictive_totals(model, data, baseline, reps, seed):
@@ -87,6 +75,11 @@ def cell(model,data,info,base,target,grid,reps,seed,order=ORDERS[0],bank=None,*,
     grid=signed_grid(len(data["y"]),grid)
     p,totals=predictive_totals(model,data,base,reps,seed) if bank is None else bank
     loss=loss_bank(model,info,p,totals,grid)
+    return summarize(grid,loss,order,on_paths)
+
+
+def summarize(grid,loss,order,on_paths):
+    """Use identical aggregation and tie conventions for numerical and analytic KL."""
     sel,means,pooled=reduce_bank(grid,loss)
     if on_paths is not None:
         on_paths(grid,loss,sel)
@@ -95,3 +88,37 @@ def cell(model,data,info,base,target,grid,reps,seed,order=ORDERS[0],bank=None,*,
                  select_then_average=avg,average_then_select=pooled,lin_aggregation=order),
             [dict(m=int(m),loss=float(v),selected_paths=int((sel==m).sum())) for m,v in zip(grid,means)],
             [dict(path=i,signed_m=int(m)) for i,m in enumerate(sel)])
+
+
+def neighbor_bank(provider, data, base, target, reps, seed, budget, k):
+    """One fixed baseline comparison cloud and one nested predictive dataset per path."""
+    from priorlens.core import seed_for
+    from priorlens.matching.neighbors import target_cloud, KNNReference
+    model = provider.model
+    def rng(label):
+        return np.random.default_rng(seed_for(seed,"lin_knn",label))
+    post = provider.fit(data,base,seed_for(seed,"lin_knn","baseline_fit") % (2**32-1))
+    reference = KNNReference(target_cloud(post,target,budget,rng("baseline_cloud")),k)
+    latent = post.sample(reps,rng("baseline_latent"))
+    generator = rng("predictive")
+    size = 2*len(data["y"])-1
+    paths = [model.simulate([latent[v][s] for v in model.variables],size,generator,data) for s in range(reps)]
+    return reference, paths
+
+
+def neighbor_cell(provider,bank,info,target,grid,seed,budget,order,on_paths=None):
+    """Fit fresh-prefix posteriors; numerical streams are paired across prior settings."""
+    from priorlens.core import seed_for
+    from priorlens.matching.neighbors import target_cloud
+    reference, paths = bank
+    n = (len(paths[0]["y"])+1)//2
+    loss = np.empty((len(paths),len(grid)))
+    for s,path in enumerate(paths):
+        for j,m in enumerate(grid):
+            prefix = provider.model.subset(path,np.arange(n-int(m)))
+            stamp = seed_for(seed,"lin_knn","candidate_fit",s,int(m)) % (2**32-1)
+            post = provider.fit(prefix,info,stamp)
+            rng = np.random.default_rng(seed_for(seed,"lin_knn","candidate_cloud",s,int(m)))
+            loss[s,j] = reference.divergence(target_cloud(post,target,budget,rng))
+            provider.cache.clear()  # one-use fits, potentially large IS clouds
+    return summarize(grid,loss,order,on_paths)
