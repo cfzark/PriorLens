@@ -1,0 +1,10 @@
+# One observed group-level comparison; no simulated cohorts or paper-only code.
+data: ../../eight_schools/data.json
+model: eight_schools
+target: log_tau
+method: coverage
+location: 6
+candidates: [0, 1, 2, 3, 4, 5, 6, 7, 8]
+reps: 500
+method_seeds: {coverage: 18091673944847762732}
+school_batch: true

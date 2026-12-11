@@ -9,7 +9,8 @@ from unittest.mock import patch
 import numpy as np
 
 from priorlens.core import Coordinate, TargetSpec, DefinitionError, NumericalFailure
-from priorlens.models.builtin import BuiltinModel, SCHOOLS_Y, SCHOOLS_S
+from priorlens.models.builtin import BuiltinModel
+from observed_examples import SCHOOLS_Y, SCHOOLS_S
 from priorlens.inference.provider import PosteriorProvider
 from priorlens.matching.focal import FocalAnchor, PROTOCOL
 from priorlens.matching.risk_components import RiskSampler, RiskDatasetBank, resolve_reference

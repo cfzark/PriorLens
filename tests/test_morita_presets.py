@@ -8,7 +8,8 @@ from unittest.mock import patch
 import numpy as np
 
 from priorlens.core import Coordinate, TargetSpec, DefinitionError, NumericalFailure
-from priorlens.models.builtin import BuiltinModel, SCHOOLS_Y, SCHOOLS_S
+from priorlens.models.builtin import BuiltinModel
+from observed_examples import SCHOOLS_Y, SCHOOLS_S
 from priorlens.inference.provider import PosteriorProvider
 from priorlens.methods.registry import resolve_method, run_method
 from priorlens.execution.experiments import load_spec, resolved_tasks
@@ -42,9 +43,9 @@ class MoritaVersions(unittest.TestCase):
             self.assertEqual(accuracy, [])
 
     def test_nig_legacy_formula_golden(self):
-        spec = importlib.util.spec_from_file_location("nig_morita_legacy", ROOT / "scripts/run_nig2d_morita_heatmap.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+        # Independent analytic oracle: (unrestricted EPSS, weak-prior curvature, slope).
+        oracle = {"mu_sigma2": (5.293588235294118, -1.4991, 1.7),
+                  "mu_log_sigma2": (5.624437500000001, 1.10249892274962, 1.762412105504438)}
         model = BuiltinModel("nig")
         data = model.validate_data({"y": [-1, 0, 1]})
         prior = {"family": "nig", "mu0": 8., "tau0_sq": .2, "kappa": 6., "eta": 5.}
@@ -52,10 +53,10 @@ class MoritaVersions(unittest.TestCase):
         for transform, name in [("identity", "mu_sigma2"), ("log", "mu_log_sigma2")]:
             target = TargetSpec("joint", (Coordinate("mu"), Coordinate("sigma2", transform)))
             result, rows, _ = run_version(model, data, prior, target, method, [0, 5, 20], PosteriorProvider(model), 1)
-            legacy = module.morita_components(1., .25, .2, name, 10000)
-            self.assertAlmostEqual(result["epss_unrestricted"], legacy["ess_unrestricted"], places=12)
+            expected, intercept, slope = oracle[name]
+            self.assertAlmostEqual(result["epss_unrestricted"], expected, places=12)
             for row in rows:
-                self.assertAlmostEqual(row["candidate_curvature"], legacy["D_epsilon_0_trace"] + row["m"] * legacy["Dq_slope_trace"], places=12)
+                self.assertAlmostEqual(row["candidate_curvature"], intercept + row["m"] * slope, places=12)
 
     def test_school_epsilon_preserves_target_means_and_inflates_variances(self):
         model = BuiltinModel("eight_schools")

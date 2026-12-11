@@ -43,10 +43,6 @@ def epss(data=None, *, config=None, **options):
     settings.update(options)
     if isinstance(settings.get("epsilon_prior"),(str,Path)):
         settings["epsilon_prior"]=yaml.safe_load(Path(settings["epsilon_prior"]).read_text())
-    if settings.get("paper_rep") is not None:
-        if settings.get("seed_scheme","sha256_64_v2")!="sha256_64_v2":
-            raise ValueError("paper_rep uses the production 64-bit seed scheme")
-        settings["seed_scheme"]="sha256_64_v2"
     if any(str(k).startswith("_") for k in settings):
         raise ValueError("Private execution options cannot be supplied")
-    return _run(**settings, _request=settings)
+    return _run(**settings)

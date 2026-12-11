@@ -1,12 +1,9 @@
 recursive-include docs *.md
 include docs/assets/priorlens-readme.svg
 recursive-include examples *.py *.stan *.yaml *.json *.csv
-recursive-include notebooks *.ipynb
-recursive-include data *.json *.md
 recursive-include plotting *.py
 recursive-include tests *.py
 recursive-include tests/fixtures *.yaml
 recursive-include tools *.py *.sh
 recursive-include configs *.yaml
-recursive-include scripts *.py
 include AGENTS.md release_manifest.json

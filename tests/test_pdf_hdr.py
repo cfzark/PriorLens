@@ -13,11 +13,27 @@ from priorlens.core import Coordinate, TargetSpec, Measure, DefinitionError, Num
 from priorlens.matching.density_hdr import density_hdr_region
 from priorlens.execution.experiments import resolved_tasks
 from priorlens.matching.losses import Coverage, coverage_terms
-from priorlens.models.builtin import BuiltinModel, lupus_data
+from priorlens.models.builtin import BuiltinModel
+from observed_examples import lupus_data
 from priorlens.inference.quadrature import WeightedPosterior
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from lupus_pdf_hdr_smoke import smoke_spec
+def smoke_spec(output):
+    common = dict(preset="cp_subsample_deletion_v2", paths=2, posterior_draws=32768,
+                  path_group="paired_pdf_hdr_smoke", alphas=[.05], cache_regions=True)
+    return dict(
+        schema_version=1, run_mode="smoke", seed=20260312, seed_scheme="sha256_64_v2",
+        model=dict(name="lupus_logistic"), data=lupus_data(),
+        priors=dict(interest=dict(family="student_t", df=7, loc=[-1., 3.], scale=[10., 2.5]),
+                    baseline=dict(family="student_t", df=7, loc=[0., 0.], scale=[10., 1000.])),
+        prior_grid=[dict(prior_id="near", **{"loc.0": -1., "loc.1": 3.}),
+                    dict(prior_id="far", **{"loc.0": 3., "loc.1": 11.})],
+        targets=[dict(id="beta_joint", coordinates=[dict(variable="beta0"), dict(variable="beta1")])],
+        candidates=dict(values=[0, 10, 20], meaning="number_deleted", unit="observation"),
+        methods=[dict(common, id="central_H1", region="central", loss_family="historical", gap_weight=1.),
+                 dict(common, id="pdf_hdr_H1", region="pdf_hdr", loss_family="historical", gap_weight=1.)],
+        inference=dict(backend="importance", posterior_reuse="none", sobol_power=15,
+                       sobol_max_power=15, is_min_ess=500),
+        output_root=str(Path(output).resolve()))
 
 
 class PDFHDRTests(unittest.TestCase):

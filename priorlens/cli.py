@@ -56,13 +56,9 @@ def main():
     easy.add_argument("--projections",type=int,help="Sliced Wasserstein direction count for custom models (default 64)")
     easy.add_argument("--seed",type=int,help="Master seed for a new analysis (default 20260312)")
     easy.add_argument("--seed-scheme",choices=["sha256_64_v2","sha256_32_v1"],help="Compact default: sha256_64_v2; 32-bit mode for older non-paper runs")
-    easy.add_argument("--paper-rep",type=int,help="Section 5 dataset ID (-1 for observed data), replay the model's production streams")
     easy.add_argument("--lupus-count-cache",action="store_true",default=None,
                       help="Pair IS18 scrambles by observed counts and reuse identical fits")
     easy.add_argument("--school-batch",action="store_true",default=None,help="Batch deterministic Section 5.3 school posterior fits")
-    easy.add_argument("--bootstrap-stream",choices=["nested","midge_prefix"])
-    easy.add_argument("--lupus-paper-rep",type=int,help="Section 5.4 coverage, Wasserstein and moment streams (-1 for observed patients)")
-    easy.add_argument("--ig-paper-rep",type=int,help="Section 5.1 path design, 0 through 49; supply its dataset")
     easy.add_argument("--workers", type=int, help="Maximum local processes across methods and prior settings (default 1)")
     easy.add_argument("--invalid-path-policy", choices=["error","redraw_whole_path"])
     easy.add_argument("--baseline-truncation", type=lambda s: s if s=="auto" else json.loads(s),
@@ -84,6 +80,7 @@ def main():
     easy.add_argument("--stan-finite-moments",type=int,choices=[1,2],help="User assertion for all compared target posteriors")
     easy.add_argument("--cp-region", choices=["central","knn_hdr"])
     easy.add_argument("--knn-k", type=int, help="Nearest-neighbour order for sample-based KL/HDR (default 5)")
+    easy.add_argument("--risk-aggregation",choices=["mean","median"])
     easy.add_argument("--moment-style", choices=["reimherr","wiesenfarth"])
     easy.add_argument("--reference", nargs="+", help="Moment reference: baseline_mean or numeric target coordinate(s)")
     easy.add_argument("--sampling", choices=["bootstrap","likelihood"])
@@ -133,6 +130,9 @@ def main():
         result = posterior(a.spec, a.output, a.backend)
     elif a.command == 'run':
         result = run(a.spec, a.output, a.resume)
+        if hasattr(result, "to_string"):
+            print(result.to_string(index=False))
+            return
     else:
         from priorlens.execution.workflows import run_risk_summary
         result = run_risk_summary(a.spec, a.output)

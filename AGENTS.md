@@ -10,7 +10,7 @@ docs/preset.md or docs/general.md before editing. Keep the package portable and 
 - Keep region/sampler/risk variants explicit. Describe bivariate Jones as sliced W2.
 - Preserve every failed-path record and distinguish numerical failure from
   the CP unmatched outcome.
-- Keep the compact `epss` API separate from the advanced manifest runner. Lin uses KL only. Jones uses target-predictive augmentation; CP uses paired subsample deletion. The manifest R/W run reduces mean risk; the compact Lupus preset uses median risk.
+- Keep the compact `epss` API separate from the advanced manifest runner. Lin uses KL only. Jones uses target-predictive augmentation; CP uses paired subsample deletion. Both use the same risk reducer: median for the logistic preset and mean otherwise unless explicitly requested. Public EPSS YAML and Python calls share one request; keep legacy versioned manifests explicit.
 - Distinguish posterior computation from pseudo-data generation.
 - The Stan-only posterior command takes Stan/JSON/YAML; general is NUTS and
   importance is BridgeStan IS. Keep its schema distinct from the EPSS runner,

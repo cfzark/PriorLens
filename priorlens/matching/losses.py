@@ -21,8 +21,8 @@ class Wasserstein:
 
     order: int = 2
     grid_size: int = 2000
-    projections: int = 32
-    projection_rule: str = "random"
+    projections: int = 64
+    projection_rule: str = "auto"
     squared: bool = False
     seed: int = 20260312
     integration_rule: str = "quantile"

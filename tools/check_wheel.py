@@ -18,7 +18,8 @@ def main():
     assert modules == {"priorlens"}, modules
     assert not any("_legacy" in p.parts or p.name in {"predictive_coverage.py", "nig_cp.py", "lin_runner.py"} for p in dist.files)
     inputs = {p.name for p in dist.files if p.as_posix().endswith((".json", ".csv")) and "data" in p.parts}
-    assert inputs == {"midge.json", "eight_schools.json", "lupus.json"}, inputs
+    assert not inputs, inputs
+    assert not any("replay" in p.parts for p in dist.files)
     assert "parameters" in files("priorlens.inference").joinpath("stan", "builtin.stan").read_text()
     assert all(hasattr(priorlens, name) for name in priorlens.__all__)
     with tempfile.TemporaryDirectory() as outside:

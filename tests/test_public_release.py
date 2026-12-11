@@ -67,9 +67,21 @@ class PublicReleaseTests(unittest.TestCase):
         for path in (ROOT/'priorlens').rglob('*.py'):
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
                              files[path.relative_to(ROOT).as_posix()])
-        for name, example in (("midge","nig"),("eight_schools","eight_schools"),("lupus","lupus")):
-            self.assertEqual(json.loads((ROOT/"data"/(name+".json")).read_text()),
-                             json.loads((ROOT/"examples"/example/"data.json").read_text()))
+        self.assertFalse((ROOT / "priorlens/replay").is_dir() and any((ROOT / "priorlens/replay").glob("*.py")))
+
+
+    def test_public_yaml_run_and_pdf_examples(self):
+        from priorlens import epss
+        examples = ROOT / "examples/easy/realdata"
+        self.assertAlmostEqual(epss(config=examples/"schools_coverage.yaml").epss[0], 5.746, places=12)
+        cfg = examples/"logistic_curvature.yaml"
+        self.assertAlmostEqual(epss(config=cfg).epss[0], 6.881167574474372, places=12)
+        self.assertEqual(run(cfg).epss.tolist(), epss(config=cfg).epss.tolist())
+
+    def test_replay_options_are_not_public(self):
+        from priorlens import epss
+        with self.assertRaisesRegex(TypeError, "paper_rep"):
+            epss({"y":[0., 1.]}, model="normal_known", paper_rep=0)
 
     def test_option_catalog_complete(self):
         spec=importlib.util.spec_from_file_location('release_check',ROOT/'tools/check_release.py')

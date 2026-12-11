@@ -1,21 +1,19 @@
 """Jones EPSS: two-arm target-predictive augmentation and pathwise W2 matching."""
 from priorlens.matching.bidirectional import matching
 from priorlens.presets import SCALAR
+from priorlens.matching.losses import Wasserstein
 
 
 def _rule(impl):
     return "jones_source_faithful" if impl.name in SCALAR else "jones_source_adaptation_v2"
 
 
-def _settings(impl,provider,info,rule,reps):
+def _settings(provider,rule,reps):
     from priorlens.methods.registry import resolve_method
-    from priorlens.replay.paper_numerics import JonesNumerics
     s=provider.settings
     spec=resolve_method(dict(preset=rule,paths=reps,posterior_draws=s["posterior_draws"],
-        projections=s.get("projections",64),projection_rule="auto",quantile_grid_size=s.get("jones_quantiles",2000)))
-    numerical=(JonesNumerics(impl.name,s,info.get("mu0",info.get("tau_scale")))
-        if "geometry_rep" in s or "lupus_paper_rep" in s else None)
-    return spec,numerical
+        projections=s.get("projections",Wasserstein.projections),projection_rule=Wasserstein.projection_rule,quantile_grid_size=s.get("jones_quantiles",2000)))
+    return spec
 
 
 def _output(output,detail):
@@ -34,27 +32,20 @@ def _output(output,detail):
 def estimate_targets(impl,data,info,baseline,targets,grid,reps,seed,provider,writers):
     """Evaluate multiple posterior targets on the same predictive paths."""
     rule = _rule(impl)
-    spec,num=_settings(impl,provider,info,rule,reps)
+    spec=_settings(provider,rule,reps)
     outputs = matching(impl,data,info,baseline,targets[0],spec,
                        grid,provider,seed,bank=provider.predictive_bank(data,info,grid,reps) if hasattr(provider,"predictive_bank") else None,
-                       other_targets=targets[1:],numerical=num)
+                       other_targets=targets[1:])
     return rule, [_output(out,w) for out,w in zip(outputs,writers)]
 
 
 def estimate(impl,data,info,baseline,target,grid,reps,seed,provider,detail=None):
-    """Evaluate one compact-API cell, respecting the selected replay streams."""
+    """Evaluate one compact-API cell, using the selected predictive law."""
     rule = _rule(impl)
-    rep=provider.settings.get("ig_paper_rep")
-    if rep is not None:
-        from priorlens.replay.ig_replay import gaussian_jones, school_bank
-        if impl.name=="gaussian_scale":
-            return rule,_output(gaussian_jones(data,info,baseline,target.coordinates[0],grid,reps,rep),detail)
-        bank=school_bank(impl,data,provider.fit(data,info),provider.fit(data,baseline),grid,reps,rep)
-    else:
-        bank=provider.predictive_bank(data,info,grid,reps) if hasattr(provider,"predictive_bank") else None
-    spec,num=_settings(impl,provider,info,rule,reps)
+    bank=provider.predictive_bank(data,info,grid,reps) if hasattr(provider,"predictive_bank") else None
+    spec=_settings(provider,rule,reps)
     result = _output(matching(impl,data,info,baseline,target,spec,grid,provider,seed,
-        bank=bank,numerical=num),detail)
+        bank=bank),detail)
     return rule,result
 
 

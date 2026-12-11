@@ -29,7 +29,6 @@ examples.
 
 - **Native Windows:** the base install and built-in `epss()` examples do not require Unix file locks. The advanced manifest worker (`priorlens run`, `run-task` and `run-task-group`) and the advanced provider's shared CmdStan compilation cache use `fcntl`, which is not available on native Windows. These paths can fail even with a single worker.
 - **Custom Stan:** the compact Stan interface uses a different compilation path. Native Windows is not verified for that workflow; we recommend running the Stan examples in WSL. Install Python and the Stan toolchain *inside* WSL.
-- **Paper reproduction:** the supplied Make workflows require Linux x86-64, Conda and Ghostscript, including when only redrawing figures. The paper workflows are distributed separately from this software checkout.
 
 ## Stan toolchain
 

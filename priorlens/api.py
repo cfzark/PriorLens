@@ -9,7 +9,15 @@ def validate(spec):
 
 
 def run(spec, output=None, resume=False):
-    """Prepare, execute and merge an advanced manifest; resume only a compatible run."""
+    """Run a public EPSS YAML through epss; version-1 task manifests retain their explicit contract."""
+    import yaml
+    with Path(spec).open(encoding="utf-8") as stream:
+        header = yaml.safe_load(stream)
+    if isinstance(header, dict) and "schema_version" not in header:
+        if resume:
+            raise ValueError("resume is available only for versioned task manifests")
+        from priorlens.easy import epss
+        return epss(config=spec, **({"output": output} if output is not None else {}))
     settings = load_spec(spec)
     return run_settings(settings, output, resume)
 

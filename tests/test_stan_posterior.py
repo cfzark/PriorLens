@@ -66,7 +66,7 @@ class StanPosteriorTests(unittest.TestCase):
         spec = load_posterior_spec(EXAMPLE)
         from priorlens.presets import MODELS
         _, _, interest, baseline = MODELS['lupus_logistic']
-        old = dict(data=json.loads((ROOT/'data/lupus.json').read_text()), priors=dict(interest=interest, baseline=baseline))
+        old = dict(data=json.loads((ROOT/'examples/lupus/data.json').read_text()), priors=dict(interest=interest, baseline=baseline))
         self.assertEqual(spec['data']['N'], 55)
         np.testing.assert_array_equal(spec['data']['x'], old['data']['x'])
         np.testing.assert_array_equal(spec['data']['y'], old['data']['y'])

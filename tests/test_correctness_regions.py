@@ -12,7 +12,8 @@ from scipy import stats
 
 from priorlens.core import (Coordinate, TargetSpec, Measure, DefinitionError,
     InadmissiblePosterior, NumericalFailure, digest, seed_for, seed_scope)
-from priorlens.models.builtin import BuiltinModel, SCHOOLS_Y, SCHOOLS_S, lupus_data
+from priorlens.models.builtin import BuiltinModel
+from observed_examples import SCHOOLS_Y, SCHOOLS_S, lupus_data
 from priorlens.inference.provider import PosteriorProvider
 from priorlens.inference.quadrature import WeightedPosterior
 from priorlens.matching.paths import build_paths

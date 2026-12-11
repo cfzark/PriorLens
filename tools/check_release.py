@@ -58,11 +58,9 @@ def check(check_manifest=True):
                 target=target.split('#')[0]
                 if not (p.parent/target).exists():errors.append(f'Broken link: {rel} -> {target}')
     inputs = {"midge":"nig","eight_schools":"eight_schools","lupus":"lupus"}
-    if {p.name for p in (ROOT/"data").iterdir()} != {"README.md", *(k+".json" for k in inputs)}:
-        errors.append("data/ should contain only the three observed inputs and README")
-    for name,example in inputs.items():
-        if json.loads((ROOT/"data"/(name+".json")).read_text()) != json.loads((ROOT/"examples"/example/"data.json").read_text()):
-            errors.append("Observed example differs from data/: "+name)
+    for example in inputs.values():
+        if not (ROOT/"examples"/example/"data.json").is_file():
+            errors.append("Missing observed tutorial data: "+example)
     tree=ast.parse((ROOT/'priorlens/methods/registry.py').read_text())
     resolver=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='resolve_method')
     allowed=next(ast.literal_eval(n.value) for n in resolver.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='allowed' for t in n.targets))
@@ -71,7 +69,8 @@ def check(check_manifest=True):
         if '`'+option+'`' not in catalog:errors.append('Undocumented accepted option: '+option)
     compact_parameters = (
         function_parameters(ROOT/'priorlens/easy.py', 'epss')
-        | function_parameters(ROOT/'priorlens/execution/compact.py', '_run_cells')
+        | {n.target.id for cls in ast.parse((ROOT/'priorlens/execution/request.py').read_text()).body
+           if isinstance(cls, ast.ClassDef) for n in cls.body if isinstance(n, ast.AnnAssign)}
     )
     headings = set()
     for guide in ('preset.md', 'general.md'):

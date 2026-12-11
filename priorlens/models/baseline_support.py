@@ -21,21 +21,19 @@ class BoxBaseline(dict):
     """Internal effective prior. Bounds participate in fit/cache fingerprints."""
 
 
-def resolve_baseline(model, baseline, option, methods, *, paper=False, lin_knn=False, clarke_knn=False):
+def resolve_baseline(model, baseline, option, methods, *, lin_knn=False, clarke_knn=False):
     """Return the effective baseline and its audit record for the entire grid.
 
     Only recognized improper built-in baselines receive automatic support
-    bounds. Paper replay retains the original prior. This resolves a model
+    bounds. This resolves a model
     choice, not a posterior propriety or finite-moment certificate.
     """
     original = deepcopy(baseline)
     record = dict(applied=False, original_baseline=original, parameters={})
     if option is not False and option != "auto" and not isinstance(option, dict):
         raise DefinitionError("baseline_truncation must be 'auto', false, or a mapping of parameter bounds")
-    if paper and isinstance(option, dict):
-        raise DefinitionError("Paper replay requires baseline_truncation=false")
-    if paper or option is False:
-        return baseline, dict(record, reason="paper_replay" if paper else "disabled")
+    if option is False:
+        return baseline, dict(record, reason="disabled")
     family = (baseline or {}).get("family")
     defaults = _KNOWN.get((model, family), {}) if model is not None and isinstance(family,str) else {}
     if isinstance(option, dict) and (not option or set(option)-defaults.keys()):

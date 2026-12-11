@@ -40,7 +40,7 @@ def resolve_method(spec):
     allowed = {"preset", "id", "name", "scheme", "tie", "paths", "path_group", "posterior_draws",
                "quantile_grid_size", "projections", "projection_rule", "projection_seed", "squared",
                "region", "alphas", "gap_weight", "alpha_weights", "delta", "delta_artifact", "secondary",
-               "candidates", "risk", "risk_reps", "theta_star", "target_reference", "truncated", "alpha",
+               "candidates", "risk", "risk_aggregation", "risk_reps", "theta_star", "target_reference", "truncated", "alpha",
                "density_engine", "max_candidates", "epsilon_prior", "hessian_step", "prior_predictive_reps",
                "integration_rule", "quantile_rule", "loss_family", "cap_nominal", "invalid_path_policy", "max_path_redraws",
                "epsilon_c", "morita_design", "moment_tolerance", "focal_protocol", "targets", "cache_regions",
@@ -89,6 +89,8 @@ def resolve_method(spec):
         raise DefinitionError("Whole-path redraw is only supported for bootstrap_deletion")
     if resolved["name"] == "clarke":
         validate_clarke_settings(resolved)
+    if "risk_aggregation" in spec and (resolved["name"] not in {"reimherr","wiesenfarth"} or spec["risk_aggregation"] not in {"mean","median"}):
+        raise DefinitionError("risk_aggregation selects mean or median for moment matching only")
     if resolved["name"] in {"reimherr", "wiesenfarth"}:
         validate_risk_settings(resolved)
     elif {"sampling", "reference_rule", "risk_moments", "risk_coupling", "risk_data_seed", "risk_invalid_policy", "risk_max_redraws"} & spec.keys():

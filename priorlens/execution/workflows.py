@@ -36,7 +36,7 @@ def run_risk_summary(spec_path, output):
             raw = []
             with seed_scope(task['seed_scheme']):
                 mean, curves, _ = risk_matching(model, task['data'], task['prior'], task['baseline'],
-                    TargetSpec.parse(task['target']), task['method'], np.array(task['candidates']['values']),
+                    TargetSpec.parse(task['target']), dict(task['method'], risk_aggregation='mean'), np.array(task['candidates']['values']),
                     PosteriorProvider(model, task['inference']), task['seed'], raw_risks=raw)
             a = np.asarray(raw)
             grid = np.asarray(task['candidates']['values'])

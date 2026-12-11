@@ -48,6 +48,18 @@ Try changing one option at a time:
 - Use `method=["coverage", "wasserstein"]` for one result per method and prior setting.
 - Set `candidates=[0, 1, 2, 3]` to try deleting at most three observations with coverage matching; `reps=500` sets the number of deletion paths.
 
+For three small [conjugate examples](examples/conjugate.py), run `python -m examples.conjugate`.
+For grouped estimates or binary responses, the same public call takes a small configuration:
+
+```python
+from priorlens import epss
+
+schools = epss(config="examples/easy/realdata/schools_coverage.yaml")  # marginal log heterogeneity
+logistic = epss(config="examples/easy/realdata/logistic_curvature.yaml")  # marginal slope
+```
+
+At half-t prior scale 6, the observed schools give a marginal coverage EPSS of **+5.746 schools** (500 paired deletion paths). The logistic example gives **6.8812 patients** at slope prior location 3 by analytic curvature matching. These are individual observed-data results, not averages across simulated datasets.
+
 ## Use your own Stan model
 
 The same function takes a YAML file. This cubic Gaussian regression example computes **one joint EPSS** for the intercept, linear and cubic coefficients. The quadratic coefficient remains in the fitted model.

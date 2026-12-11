@@ -115,7 +115,7 @@ class EmpiricalSearch:
         return self.select_curve(*self.evaluate(priors,baseline,**options))
 
 
-def paper_cell(model,data,prior,baseline,target,grid,variant,alpha=.05,*,prepared=None,budget=100000):
+def empirical_kl_cell(model,data,prior,baseline,target,grid,variant,alpha=.05,*,prepared=None,budget=100000):
     if (target.dimension!=1 or target.coordinates[0].variable!=model.variables[0] or
             target.coordinates[0].transform!="identity" or target.focal_unit_id):
         raise ValueError("Paper Clarke requires the natural scalar parameter, optionally linearly scaled")
@@ -206,7 +206,7 @@ def clarke(model, data, info, base, target, method, grid, provider, seed):
     summary, candidate rows and path records.
     """
     if method.get("preset")=="clarke_empirical_exact":
-        result,rows,paths = paper_cell(model,data,info,base,target,grid,method["clarke_variant"],
+        result,rows,paths = empirical_kl_cell(model,data,info,base,target,grid,method["clarke_variant"],
                                       method.get("alpha",.05),budget=method.get("max_candidates",100000))
         result["clarke_status"] = result["status"]
         result["status"] = "matched" if result["clarke_status"]=="ok" else "unmatched"

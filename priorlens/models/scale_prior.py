@@ -41,6 +41,10 @@ def resolve_prior(p, model):
 class ScaleModel(BuiltinModel):
     supports_empty_data=True
 
+    @property
+    def supports_moment_preflight(self):
+        return self.name == "eight_schools"
+
     def __init__(self,name):
         super().__init__("eight_schools")
         self.name=name
@@ -59,7 +63,7 @@ class ScaleModel(BuiltinModel):
             raise DefinitionError("Use positive finite scale parameters and a finite mean")
         return p
 
-    def check_target_moments(self,data,prior,target,order):
+    def check_target_moments(self,data,prior,target,order,*,sample_size=None):
         self.validate_scale_target(target)
         return {"certified":True,"rule":"finite_log_scale_moments"}
 

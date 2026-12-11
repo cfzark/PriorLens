@@ -47,8 +47,8 @@ def moment_options(style, model, target, reference, sampling, loss, varying_side
     return spec
 
 
-def risk_matching(model, data, info, base, target, method, grid, provider, seed, *, raw_risks=None, bank_factory=None, reuse_baseline=False, numerical=None):
-    """Mean-risk reference, optionally exporting each full pseudo-data loss bank.
+def risk_matching(model, data, info, base, target, method, grid, provider, seed, *, raw_risks=None, bank_factory=None, reuse_baseline=False):
+    """Risk matching, optionally exporting each full pseudo-data loss bank.
 
     raw_risks is a caller-owned list, not a scientific setting. It receives
     one independent array per estimate call (fixed first, then grid order).
@@ -61,9 +61,6 @@ def risk_matching(model, data, info, base, target, method, grid, provider, seed,
     n = len(data["y"])
     validate_risk_moments(model, data, info, base, target, method, grid)
     theta, reference, reference_audit = resolve_reference(model, data, base, target, method, provider, seed)
-    if numerical is not None:
-        reference=numerical.reference(data,base)
-        reference_audit["target_reference"]=reference.tolist()
     sampling = sampling_for(method)
     policy = method.get("risk_invalid_policy", "error")
     sampler = RiskSampler(model, data, sampling, theta, target.focal_unit_id,
@@ -79,6 +76,8 @@ def risk_matching(model, data, info, base, target, method, grid, provider, seed,
     moment_engines = set()
     risk_cache_hits = 0
     B = method.get("risk_reps", 16)
+    aggregation = method.get("risk_aggregation", getattr(model, "default_risk_aggregation", "mean"))
+    reduce = {"mean": np.mean, "median": np.median}[aggregation]
     raw_cache = {}
     def estimate(prior, count, baseline_side=False):
         nonlocal risk_cache_hits
@@ -89,7 +88,7 @@ def risk_matching(model, data, info, base, target, method, grid, provider, seed,
         shared_key = None
         if reuse_baseline and baseline_side and bank is not None and coupling == "nested":
             shared_key = digest([prior, int(count), B, target.id, [vars(c) for c in target.coordinates],
-                target.focal_unit_id, metric, reference, moment_mode, method.get("posterior_draws",1024),
+                target.focal_unit_id, metric, reference, moment_mode, aggregation, method.get("posterior_draws",1024),
                 method.get("risk_data_seed",seed), provider.settings])
             stored = bank.baseline_risks.get(shared_key)
             if stored is not None and (raw_risks is None or stored[1] is not None):
@@ -102,8 +101,6 @@ def risk_matching(model, data, info, base, target, method, grid, provider, seed,
         # Sampling remains sequential in the old RNG order. Posterior engines
         # consume separate seeds, so collecting a batch does not change paths.
         datasets = [bank.draw(count, b) if bank is not None else sampler.draw(count, rng) for b in range(B)]
-        if numerical is not None:
-            datasets=[numerical.canonical(d) for d in datasets]
         fit_seed = method.get("risk_data_seed", seed) if bank is not None else seed
         for b, current in enumerate(datasets):
             try:
@@ -116,7 +113,7 @@ def risk_matching(model, data, info, base, target, method, grid, provider, seed,
         risk_key = None
         if provider.settings.get("school_cache_by_data", False):
             risk_key = digest([prior, [(c.variable, c.transform, c.scale, c.reference) for c in target.coordinates],
-                target.focal_unit_id, metric, reference, moment_mode, method.get("posterior_draws", 1024), fit_seed,
+                target.focal_unit_id, metric, reference, moment_mode, aggregation, method.get("posterior_draws", 1024), fit_seed,
                 [sampling_data(d) for d in datasets]])
             if risk_key in provider.risk_cache and (raw_risks is None or risk_key in raw_cache):
                 cached, engines = provider.risk_cache[risk_key]
@@ -130,7 +127,7 @@ def risk_matching(model, data, info, base, target, method, grid, provider, seed,
                 return cached
         try:
             seeds = [seed_for(fit_seed, "risk", digest(sampling_data(d))) for d in datasets]
-            if provider.settings.get("lupus_paper_is18"):
+            if provider.settings.get("grouped_logistic_is18"):
                 posts = (provider.fit(d,prior,s) for d,s in zip(datasets,seeds))
             else:
                 posts = iter(provider.fit_many(datasets, prior, seeds))
@@ -143,10 +140,7 @@ def risk_matching(model, data, info, base, target, method, grid, provider, seed,
             try:
                 post = next(posts)
                 target_seed = seed_for(fit_seed, "risk_target", b, count)
-                if numerical is not None:
-                    value=numerical.risk(post,reference)
-                    row_engines.add("paper_posterior_mse")
-                elif moment_mode == "marginal":
+                if moment_mode == "marginal":
                     mean, variance, audit = marginal_summary(post, target, order, method.get("posterior_draws", 1024), target_seed)
                     row_engines.update(audit["engines"])
                     value = risk_from_moments(mean, variance, reference, metric)
@@ -157,7 +151,7 @@ def risk_matching(model, data, info, base, target, method, grid, provider, seed,
             except Exception as error:
                 error.context = {**getattr(error, "context", {}), "sample_size": int(count), "risk_rep": b, "prior": prior}
                 raise
-        value = float(np.mean(values))
+        value = float(reduce(values))
         moment_engines.update(row_engines)
         if shared_key is not None:
             bank.baseline_risks[shared_key] = (value,
@@ -184,7 +178,7 @@ def risk_matching(model, data, info, base, target, method, grid, provider, seed,
         **({"focal_design": focal.audit()} if focal else {}),
         "risk_components": {"sampling": sampling, "loss": metric, **reference_audit,
             "matching": "baseline_n_plus_m_vs_informative_n" if method["name"] == "reimherr" else "informative_n_minus_m_vs_baseline_n",
-            "aggregation": "mean", "coupling": coupling, "risk_moments": moment_mode,
+            "aggregation": aggregation, "coupling": coupling, "risk_moments": moment_mode,
             "risk_cache_hits": risk_cache_hits,
             "moment_engines": sorted(moment_engines), "moment_order_required": order,
             "data_seed": bank.seed if bank is not None else None,
@@ -209,35 +203,15 @@ def estimate(impl, data, info, baseline, target, grid, reps, seed, moment, provi
             any(spec[k] != defaults[k] for k in ("sampling","risk"))):
         side = "baseline" if spec["name"]=="reimherr" else "target"
         rule = f"moment_{side}_{spec['sampling']}_{spec['risk']}"
-    use_median = impl.name == "lupus_logistic"
-    banks = [] if use_median or (detail and detail.candidates) else None
-    paper_gaussian_risk = (impl.name=="gaussian_scale" and provider.settings.get("ig_paper_rep") is not None
-        and target.coordinates==(Coordinate("sigma","log",reference=10),)
-        and all(p["mu_mean"]==0 and p["mu_sd"]==25 for p in (info,baseline))
-        and baseline["tau_df"]==4 and info["ig_shape"]==info["ig_scale"]
-        and spec["risk"]=="posterior_mse" and spec.get("reference_rule")=="baseline_posterior_mean"
-        and "target_reference" not in spec and "theta_star" not in spec)
-    if paper_gaussian_risk:
-        from priorlens.replay.ig_replay import gaussian_moment
-        result,banks = gaussian_moment(data,info,baseline,grid,gate)
-    else:
-        from priorlens.replay.paper_numerics import PaperRisk
-        use_paper_risk=(("geometry_rep" in provider.settings or "lupus_paper_rep" in provider.settings)
-            and spec["name"]=="reimherr" and spec["sampling"]=="bootstrap" and spec["risk"]=="posterior_mse"
-            and "target_reference" not in spec and "theta_star" not in spec and
-            (impl.name!="nig" or all(c.transform=="identity" for c in target.coordinates)))
-        result = risk_matching(impl,data,info,baseline,target,spec,grid,provider,seed,raw_risks=banks,
-                               bank_factory=gate.risk_bank if gate else None,reuse_baseline=gate is not None,
-                               numerical=PaperRisk(provider,data,target) if use_paper_risk else None)[0]
-    if use_median:
-        med = np.median(banks,axis=1)
-        result["epss"] = int(signed_minimum(grid, abs(med[1:]-med[0])))
-        result["risk_components"]["aggregation"] = "median"
+    banks = [] if detail and detail.candidates else None
+    result = risk_matching(impl,data,info,baseline,target,spec,grid,provider,seed,raw_risks=banks,
+                           bank_factory=gate.risk_bank if gate else None,reuse_baseline=gate is not None)[0]
+    aggregation = result["risk_components"]["aggregation"]
     if detail and detail.candidates:
-        reduced = (np.median if use_median else np.mean)(banks,axis=1)
+        reduced = (np.median if aggregation == "median" else np.mean)(banks,axis=1)
         for j,m in enumerate(grid,1):
             detail.candidate(None,m,"",abs(reduced[0]-reduced[j]),fixed_risk=reduced[0],candidate_risk=reduced[j])
             for i,(fixed,varied) in enumerate(zip(banks[0],banks[j])):
                 detail.candidate(i,m,"",None,fixed_risk=fixed,candidate_risk=varied)
-    rule += "_median" if use_median else "_mean"
+    rule += "_" + aggregation
     return rule, result

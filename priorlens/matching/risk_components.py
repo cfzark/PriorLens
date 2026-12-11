@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from priorlens.core import Coordinate, TargetSpec, DefinitionError, InadmissiblePosterior, UncertifiedMoment, NumericalFailure, seed_for, digest, sampling_data
-from priorlens.matching.moments import check_target_moments, marginal_summary, BUILTINS
+from priorlens.matching.moments import check_target_moments, marginal_summary
 
 
 SAMPLING = {"bootstrap", "likelihood"}
@@ -276,7 +276,7 @@ class RiskDatasetBank:
 
 def validate_risk_moments(model, data, info, base, target, method, grid):
     """Reject impossible built-in risk moment requirements before sampling/fitting."""
-    if model.name not in BUILTINS:
+    if not getattr(model, "supports_moment_preflight", False):
         if not callable(getattr(model, "check_target_moments", None)):
             raise UncertifiedMoment("External risk adapter must provide check_target_moments")
         return  # The adapter is checked against each real dataset at runtime.

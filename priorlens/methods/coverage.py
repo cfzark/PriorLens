@@ -1,4 +1,4 @@
-"""Paper CP: paired, nested deletion, not independent resampling per arm."""
+"""Coverage EPSS: paired, nested deletion, not independent resampling per arm."""
 from functools import lru_cache
 import numpy as np
 from priorlens.models.scalar_conjugacy import posterior_law
@@ -133,26 +133,12 @@ def _finish(losses,terms,k,paths,detail):
 CENTRAL_RULE = "two_arm_subsample_central95_H1_symmetric"
 
 
-def replay_case(model, settings):
-    """Resolve the paper coverage geometry once for the whole prior grid."""
-    if "geometry_rep" in settings:
-        return "midge" if model == "nig" else "school"
-    if "lupus_paper_rep" in settings:
-        return "lupus"
-    if "ig_paper_rep" in settings:
-        return "igschool" if model == "eight_schools" else "ig-gaussian"
-    return None
-
-
-def estimate_targets(impl,data,info,baseline,targets,grid,seed,provider,writers,orders,replay_case):
+def estimate_targets(impl,data,info,baseline,targets,grid,seed,provider,writers,orders):
     """Score one or more targets on the supplied common deletion orders.
 
-    Select analytic scalar, fitted-region or paper geometry without changing the
+    Select analytic scalar or fitted-region geometry without changing the
     path law; return the rule label and results in target order.
     """
-    if replay_case == "ig-gaussian":
-        from priorlens.replay.ig_replay import gaussian_cp
-        return CENTRAL_RULE, [gaussian_cp(provider,data,info,baseline,grid,orders,writers[0])]
     # Preserve the analytic one-dimensional coverage route when available.
     allow_scalar_law = (not isinstance(baseline, BoxBaseline) or
                         (len(targets) == 1 and len(data["y"]) not in grid))
@@ -172,13 +158,7 @@ def estimate_targets(impl,data,info,baseline,targets,grid,seed,provider,writers,
             post = provider.fit(d,p,s)
             if len(provider.cache)>256: provider.cache.popitem(last=False)
             return [post.target(t,provider.settings["posterior_draws"],s) for t in ts]
-        cross=None
-        if replay_case is not None:
-            from priorlens.replay.paper_numerics import cp_tools
-            s=provider.settings
-            measures,cross=cp_tools(provider,data,ts,
-                s.get("geometry_rep",s.get("lupus_paper_rep",s.get("ig_paper_rep"))),replay_case)
-        output = regional_deletion(impl,data,info,baseline,grid,orders,measures,[writers[j] for j in regional],cross=cross)
+        output = regional_deletion(impl,data,info,baseline,grid,orders,measures,[writers[j] for j in regional])
         for j,value in zip(regional,output):
             results[j] = value
     return CENTRAL_RULE,results

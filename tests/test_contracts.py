@@ -9,7 +9,8 @@ from unittest.mock import patch
 import numpy as np
 
 from priorlens.core import Coordinate,TargetSpec,Measure,DefinitionError,NumericalFailure,validate_grid,digest
-from priorlens.models.builtin import BuiltinModel,SCHOOLS_Y,SCHOOLS_S
+from priorlens.models.builtin import BuiltinModel
+from observed_examples import SCHOOLS_Y,SCHOOLS_S
 from priorlens.inference.provider import PosteriorProvider,weight_diagnostics
 from priorlens.matching.selection import BidirectionalSelector
 from priorlens.matching.losses import Coverage,kl

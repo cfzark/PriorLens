@@ -73,11 +73,11 @@ def weight_diagnostics(log_weights, points, min_ess=500, min_relative_ess=.02, m
 
 
 def importance_posterior(model, data, prior, settings, seed, mode=None, covariance=None):
-    if settings.get("lupus_paper_is18"):
+    if settings.get("grouped_logistic_is18"):
         if (model.name,settings.get("sobol_power"),settings.get("sobol_max_power"),
             settings.get("is_min_ess",500)) != ("lupus_logistic",18,18,500):
-            raise DefinitionError("The Lupus paper IS preset requires fixed power 18 and minimum ESS 500")
-        seed = int(seed) % (2**63)  # frozen campaign convention for 64-bit seeds
+            raise DefinitionError("The grouped logistic IS preset requires fixed power 18 and minimum ESS 500")
+        seed = int(seed) % (2**63)  # map to the Sobol scramble seed domain
     if mode is None:
         mode, covariance = mode_covariance(model, data, prior)
     d = model.dimension
@@ -95,7 +95,7 @@ def importance_posterior(model, data, prior, settings, seed, mode=None, covarian
             ix = component == k
             proposal[ix] = centers[k] + z[ix] @ np.linalg.cholesky(covs[k]).T
         logq = logsumexp(np.column_stack([np.log(w) + stats.multivariate_t.logpdf(proposal, centers[k], covs[k], df=5) for k, w in enumerate([.75, .25])]), axis=1)
-        if settings.get("lupus_paper_is18"):
+        if settings.get("grouped_logistic_is18"):
             # Same Bernoulli product as patient rows, evaluated at the
             # distinct design values. The proposal mode still uses all rows.
             x, inverse, totals = np.unique(data["x"],return_inverse=True,return_counts=True)
@@ -108,7 +108,7 @@ def importance_posterior(model, data, prior, settings, seed, mode=None, covarian
         mass, accuracy = weight_diagnostics(lw, proposal, min_ess=settings.get("is_min_ess", 500))
         accuracy.update(engine="sobol_mixture_importance", sobol_power=power, seed=int(seed), proposal="0.75*t5(mode,4cov)+0.25*t5(wide)", fallback_used=False)
         post = WeightedPosterior(model, data, prior, theta, mass, accuracy, float(logsumexp(lw) - np.log(len(lw))))
-        if settings.get("lupus_paper_is18"):
+        if settings.get("grouped_logistic_is18"):
             k = accuracy["pareto_k"]
             hard = (accuracy["importance_ess"] >= 500 and .02 <= accuracy["relative_ess"] <= 1.00000001
                     and 0 < accuracy["max_weight"] <= .02 and 0 <= accuracy["split_mean_sd_error"] <= .15
@@ -232,7 +232,7 @@ class PosteriorProvider:
 
     def remember(self, key, post):
         self.cache[key] = post
-        if self.settings.get("lupus_paper_is18"):
+        if self.settings.get("grouped_logistic_is18"):
             while len(self.cache)>4:
                 self.cache.popitem(last=False)
         if self.settings.get("school_engine") == "batched" or self.settings.get("school_cache_by_data", False):

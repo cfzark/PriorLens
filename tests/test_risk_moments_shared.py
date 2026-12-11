@@ -11,7 +11,8 @@ import numpy as np
 from scipy.special import digamma, polygamma
 
 from priorlens.core import Coordinate, TargetSpec, UndefinedMoment, UncertifiedMoment, DefinitionError, digest
-from priorlens.models.builtin import BuiltinModel, SCHOOLS_Y, SCHOOLS_S
+from priorlens.models.builtin import BuiltinModel
+from observed_examples import SCHOOLS_Y, SCHOOLS_S
 from priorlens.matching.moments import check_target_moments, marginal_summary
 from priorlens.methods.registry import resolve_method, run_method
 from priorlens.matching.risk_components import RiskSampler, RiskDatasetBank

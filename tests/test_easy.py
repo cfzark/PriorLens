@@ -27,7 +27,7 @@ class EasyTests(unittest.TestCase):
         model=BuiltinModel("lupus_logistic")
         d=json.loads((ROOT/"examples/lupus/data.json").read_text())
         p=MODELS["lupus_logistic"][2]
-        settings=dict(lupus_paper_is18=True,sobol_power=18,sobol_max_power=18)
+        settings=dict(grouped_logistic_is18=True,sobol_power=18,sobol_max_power=18)
         reference=importance_posterior(model,d,p,settings,314)
         self.assertEqual(reference.points.shape,(2**18,2))
         # Reference values from the independent Section 5.4 diagnostic fitter.

@@ -25,6 +25,3 @@ namespaces = false
 
 [tool.setuptools.package-data]
 "priorlens.inference" = ["stan/*.stan"]
-
-[tool.setuptools.data-files]
-"share/priorlens/data" = ["data/midge.json", "data/eight_schools.json", "data/lupus.json"]

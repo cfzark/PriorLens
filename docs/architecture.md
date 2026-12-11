@@ -13,7 +13,6 @@ research checkout. The advanced public entry points (`run`, `validate`,
 | [matching/](../priorlens/matching/) | Construct pseudo-data paths and credible regions, compute discrepancies, apply selection and tie rules |
 | [methods/](../priorlens/methods/) | Compose those operations into individual EPSS methods and resolve method presets |
 | [execution/](../priorlens/execution/) | Plan tasks, distribute work, save path/candidate details and recover runs |
-| [replay/](../priorlens/replay/) | Reproduce paper-specific numerical settings and random streams |
 
 ## Trace one compact analysis
 
@@ -29,10 +28,9 @@ research checkout. The advanced public entry points (`run`, `validate`,
 | Unbounded scalar conjugate posterior updates | [Scalar conjugacy](../priorlens/models/scalar_conjugacy.py), shared by fitted models, analytic CP and Lin. Preserve historical rounding where it affects replay. Bounded laws use a separate inference route. |
 | CP matching | [Compact deletion](../priorlens/methods/coverage.py) owns signs and paired subsets. Region estimators supply reciprocal probabilities; [`coverage_terms`](../priorlens/matching/losses.py) turns them into a loss. |
 | Jones augmentation or Wasserstein geometry | [Jones entry](../priorlens/methods/wasserstein.py), [two-arm evaluation](../priorlens/matching/bidirectional.py), [distances](../priorlens/matching/losses.py) |
-| Moment risk and reduction | [Moment method](../priorlens/methods/moment.py) and [risk components](../priorlens/matching/risk_components.py). Compact Lupus uses median risk; the manifest estimator uses mean risk. |
+| Moment risk and reduction | [Moment method](../priorlens/methods/moment.py) and [risk components](../priorlens/matching/risk_components.py). Both entries use `risk_aggregation`: median for the logistic preset, mean otherwise. Set it explicitly to override. |
 | Lin or Clarke KL | [Lin](../priorlens/methods/lin_kl.py) and [Clarke](../priorlens/methods/clarke_exact.py) own different comparison experiments. Their numerical KL uses [one kNN implementation](../priorlens/matching/neighbors.py); its HDR estimator is not a KL loss. |
 | Morita curvature | [Method and custom block calculation](../priorlens/methods/curvature.py), [model-specific formulas](../priorlens/methods/morita_presets.py) |
-| Paper-specific streams or candidate ranges | [Replay settings](../priorlens/replay/compact_settings.py). Section 5 uses the dataset and prior pair from the paper design. Do not turn an archived setting into a new user default. |
 
 The advanced [registry](../priorlens/methods/registry.py) validates and dispatches manifest presets; it is not a second implementation of moment or Clarke matching. Advanced runs fingerprint the implementation: start a fresh output directory when the installed source changes.
 
@@ -52,7 +50,7 @@ The [release inventory](../release_manifest.json) records checksums for the ship
 
 ## Advanced entry points
 
-The compact `epss` interface compares priors for one observed dataset. For explicit task manifests, use `priorlens run --spec` and start from the [manifest example](../configs/risk_components_smoke.yaml). Its YAML defines a model, data, prior pair, targets, candidate semantics, method presets and backend. Keep a stable installation for a run. To fit Stan posteriors without EPSS, use the separate [posterior-only YAML](../examples/lupus_stan/posterior.yaml):
+For a new analysis, write one YAML using the [public options](preset.md). Python `epss(config=...)`, `run(path, output)`, and the CLI `run --spec` all evaluate that file through the same request and numerical defaults. Only a YAML with an explicit `schema_version: 1` uses the older task interface, which supports resumption and has its own declared configuration contract. For explicit task manifests, use `priorlens run --spec` and start from the [manifest example](../configs/risk_components_smoke.yaml). Its YAML defines a model, data, prior pair, targets, candidate semantics, method presets and backend. Keep a stable installation for a run. To fit Stan posteriors without EPSS, use the separate [posterior-only YAML](../examples/lupus_stan/posterior.yaml):
 
 ```bash
 priorlens posterior --spec examples/lupus_stan/posterior.yaml --output results/lupus_posterior
@@ -123,7 +121,7 @@ These keys belong in entries under `methods` in the advanced manifest. See the [
 | `quantile_grid_size` | Analytic-PPF integration points (default `2000`). Cloud calculations use a fixed `256`-point grid. |
 | `integration_rule` | quantile / empirical_sort (equal-size uniform clouds) |
 | `squared` | Square the calculated distance |
-| `projections` | Joint sliced-W2 direction count, manifest default 32; compact default 64 |
+| `projections` | Joint sliced-W2 direction count, default 64 unless explicitly specified |
 | `projection_rule` | random (unit sphere) / nig (2D half-step angles) / auto (nig in 2D, random above 2D) |
 | `projection_seed` | Random-direction seed |
 

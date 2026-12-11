@@ -10,7 +10,7 @@ from priorlens.matching.paths import build_paths
 from priorlens.matching.selection import BidirectionalSelector
 
 
-def matching(model, data, info, base, target, method, grid, provider, seed, bank=None, *, other_targets=(), numerical=None):
+def matching(model, data, info, base, target, method, grid, provider, seed, bank=None, *, other_targets=()):
     """Score the two arms on a supplied or generated path bank, then select within each path.
 
     Used by Jones and manifest CP; the compact CP entry has its own paired-deletion
@@ -36,7 +36,7 @@ def matching(model, data, info, base, target, method, grid, provider, seed, bank
         for candidate in bank.candidates:
             focal.check(candidate["positive_data"])
             focal.check(candidate["negative_data"])
-    compare = (Wasserstein(grid_size=method.get("quantile_grid_size", 2000), projections=method.get("projections", 32), projection_rule=method.get("projection_rule", "random"), squared=method.get("squared", False), seed=method.get("projection_seed", 20260312), integration_rule=method.get("integration_rule", "quantile"))
+    compare = (Wasserstein(grid_size=method.get("quantile_grid_size", 2000), projections=method.get("projections", Wasserstein.projections), projection_rule=method.get("projection_rule", Wasserstein.projection_rule), squared=method.get("squared", False), seed=method.get("projection_seed", 20260312), integration_rule=method.get("integration_rule", "quantile"))
                if method["name"] == "jones" else Coverage(tuple(method.get("alphas", [.05])), method.get("region", "equal_tail"), method.get("gap_weight", 1.), method.get("alpha_weights"), method.get("quantile_rule", "weighted_cdf"), method.get("loss_family", "historical"), method.get("cap_nominal", False), method.get("cache_regions", False)))
     selector = BidirectionalSelector(method["tie"], method.get("delta"), method.get("secondary", "gap"))
     draws = method.get("posterior_draws", 1024)
@@ -45,17 +45,16 @@ def matching(model, data, info, base, target, method, grid, provider, seed, bank
         if method["name"] == "jones":
             check_target_moments(model, post.data, post.prior, target, 2)
         key = digest([sampling_data(post.data), post.prior, post.engine, target.id])
-        if provider.settings.get("lupus_paper_is18"):
+        if provider.settings.get("grouped_logistic_is18"):
             key = (key,post.accuracy["seed"])
         if key not in measures:
-            measures[key] = (numerical.features(post,target) if numerical is not None else
-                             post.target(target, draws, seed_for(seed, "target", key)))
+            measures[key] = post.target(target, draws, seed_for(seed, "target", key))
         elif provider.settings.get("school_engine") == "batched":
             measures.move_to_end(key)
         if provider.settings.get("school_engine") == "batched":
             while len(measures) > provider.settings.get("school_cache_size", 256):
                 measures.popitem(last=False)
-        if provider.settings.get("lupus_paper_is18") or provider.settings.get("bounded_scale_measures"):
+        if provider.settings.get("grouped_logistic_is18") or provider.settings.get("bounded_scale_measures"):
             measures.move_to_end(key)
             while len(measures)>8:
                 measures.popitem(last=False)
@@ -79,14 +78,14 @@ def matching(model, data, info, base, target, method, grid, provider, seed, bank
             anchor = p0 if selected_prior is info else q0
             current = candidate[direction + "_data"]
             try:
-                if m == 0 and provider.settings.get("lupus_paper_is18") and not deletion:
+                if m == 0 and provider.settings.get("grouped_logistic_is18") and not deletion:
                     post = anchor  # no augmentation: reuse the actual full-data IS cloud
                 else:
                     post = path_posts[(direction, m)] if path_posts else provider.fit(current, selected_prior, seed_for(seed, "fit", path, direction, m), anchor)
                 fixed = q0 if selected_prior is info else p0
                 for t, rows in zip(targets, rows_by_target):
                     a,b = measure(fixed,t),measure(post,t)
-                    components = compare(a,b) if numerical is None else {"loss":numerical.distance(a,b)}
+                    components = compare(a,b)
                     rows.append({"path": path, "m": m, "direction": direction, **components})
             except Exception as error:
                 error.context = {"path": path, "m": m, "direction": direction}

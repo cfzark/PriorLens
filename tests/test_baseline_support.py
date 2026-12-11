@@ -102,15 +102,3 @@ class BaselineSupportTests(unittest.TestCase):
             w=np.sqrt(np.trapezoid((base.ppf(u)-target.ppf(u))**2,u))
             rows=pd.read_csv(dest/"candidates.csv.gz")
             np.testing.assert_allclose(rows[rows.method=="wasserstein"].discrepancy,w)
-
-    def test_paper_coupling_including_every_candidate(self):
-        kw=dict(data=ROOT/"data/midge.json",model="nig",method=["coverage","wasserstein","moment"],
-                target="mu",paper_rep=-1,location_grid=[1.3],reps=[2,2,3],
-                candidates=dict(coverage=[0,1,2],wasserstein=[0,1,2],moment=[-1,0,1]),details="candidates")
-        with tempfile.TemporaryDirectory() as tmp, self.assertNoLogs("priorlens","WARNING"):
-            a,b=Path(tmp)/"implicit",Path(tmp)/"explicit"
-            x,y=epss(**kw,output=a),epss(**kw,output=b,baseline_truncation=False)
-            self.assertFalse(x.attrs["settings"]["baseline_truncation"]["applied"])
-            np.testing.assert_array_equal(x.epss,y.epss)
-            for file in ("paths.csv.gz","candidates.csv.gz"):
-                self.assertEqual(gzip.decompress((a/file).read_bytes()),gzip.decompress((b/file).read_bytes()))

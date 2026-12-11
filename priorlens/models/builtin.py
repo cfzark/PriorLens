@@ -11,20 +11,6 @@ from priorlens.models.scalar_conjugacy import posterior_law
 from priorlens.models.baseline_support import BoxBaseline
 
 
-SCHOOLS_Y = [28., 8., -3., 7., -1., 1., 18., 12.]
-SCHOOLS_S = [15., 10., 16., 11., 9., 11., 10., 18.]
-
-
-def lupus_data():
-    levels = np.arange(5) / 2
-    controls, cases = [31, 2, 2, 0, 2], [5, 0, 2, 6, 5]
-    x = np.repeat(levels, np.array(controls) + cases)
-    y = np.concatenate([np.r_[np.zeros(a), np.ones(b)] for a, b in zip(controls, cases)])
-    return {"y": y.tolist(), "x": ((x - x.mean()) / (2 * x.std(ddof=1))).tolist(),
-            "x_center": float(x.mean()), "x_divisor": float(2 * x.std(ddof=1)),
-            "unit_ids": [f"patient_{i+1}" for i in range(len(y))]}
-
-
 class BuiltinModel:
     """Model interface for the conjugate, Eight Schools, and lupus presets.
 
@@ -32,6 +18,12 @@ class BuiltinModel:
     generating data must keep the response and its associated design
     information together (for example, a school estimate and its error).
     """
+
+    @property
+    def default_risk_aggregation(self):
+        return "median" if self.name == "lupus_logistic" else "mean"
+
+    supports_moment_preflight = True
 
     def __init__(self, name, **options):
         if name not in {"normal_known", "poisson_gamma", "beta_binomial", "nig", "eight_schools", "lupus_logistic"}:
@@ -42,6 +34,19 @@ class BuiltinModel:
                           "nig": ["mu", "sigma2"], "eight_schools": ["mu", "tau"],
                           "lupus_logistic": ["beta0", "beta1"]}[name]
         self.unit = "school" if name == "eight_schools" else "observation"
+
+    def check_target_moments(self, data, prior, target, order, *, sample_size=None):
+        from priorlens.models.moment_laws import certify
+        return certify(self, data, prior, target, order, sample_size)
+
+    def exact_marginal_moments(self, post, coordinate, focal_id, order):
+        """Return an exact marginal summary when the fitted engine provides one."""
+        from priorlens.models.moment_laws import conjugate_moments, school_moments
+        if post.engine == "analytic" and self.name in {"normal_known","poisson_gamma","beta_binomial","nig"}:
+            return (*conjugate_moments(post, coordinate, order), "analytic_marginals")
+        if post.engine == "collapsed_grid" and self.name == "eight_schools":
+            return (*school_moments(post, coordinate, focal_id, order), "collapsed_grid_marginals")
+        return None
 
     def validate_prior(self, prior):
         if isinstance(prior, BoxBaseline):

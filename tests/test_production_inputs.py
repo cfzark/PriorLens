@@ -13,29 +13,6 @@ from priorlens.models.builtin import BuiltinModel
 ROOT=Path(__file__).resolve().parents[1]
 
 class ProductionInputs(unittest.TestCase):
-    def test_paper_points_and_restricted_grid(self):
-        data={"y":[1.6,1.7,1.8,1.9,2.,1.75,1.66,1.92,1.83]}
-        target={"id":"joint_variance","coordinates":[{"variable":"mu","scale":.1},{"variable":"sigma2","scale":.01}]}
-        def run(root,name,method,grid,**extra):
-            dest=root/name
-            f=epss(data,model="nig",target=target,method=method,location=1.9,reps=2,
-                   paper_rep=-1,candidates=grid,details="candidates",output=dest,**extra)
-            return f.attrs["settings"],pd.read_csv(dest/"candidates.csv.gz",float_precision="round_trip")
-        with tempfile.TemporaryDirectory() as tmp:
-            root=Path(tmp)
-            audit,ref=run(root,"default","wasserstein",[0,1])
-            self.assertEqual((audit["paper_rep"],audit["posterior_draws"],audit["seed_scheme"]),(-1,4096,"sha256_64_v2"))
-            _,same=run(root,"explicit","wasserstein",[0,1],posterior_draws=4096)
-            np.testing.assert_array_equal(ref.discrepancy,same.discrepancy)
-            _,short=run(root,"changed","wasserstein",[0,1],posterior_draws=128)
-            self.assertFalse(np.array_equal(ref.discrepancy,short.discrepancy))
-            _,a=run(root,"risk1","moment",[-3,0,1,20])
-            _,b=run(root,"risk2","moment",[0,1])
-            np.testing.assert_array_equal(a[a.m.isin([0,1])].candidate_risk,b.candidate_risk)
-        for opts in (dict(posterior_draws=0),dict(posterior_draws=True),dict(paper_rep=0,seed=123)):
-            with self.assertRaises(ValueError):
-                epss(data,model="nig",method="coverage",**opts)
-
     def test_budgets_grids_and_config_override(self):
         data={"y":[0.,1.,.2,-.4]}
         methods=["coverage","wasserstein","moment"]
@@ -76,7 +53,7 @@ class ProductionInputs(unittest.TestCase):
         model=BuiltinModel("lupus_logistic")
         d=model.validate_data(json.loads((ROOT/"examples/lupus/data.json").read_text()))
         p=MODELS["lupus_logistic"][2]; rev=model.subset(d,np.arange(len(d["y"]))[::-1])
-        settings=dict(backend="importance",sobol_power=18,sobol_max_power=18,lupus_paper_is18=True)
+        settings=dict(backend="importance",sobol_power=18,sobol_max_power=18,grouped_logistic_is18=True)
         provider=CountProvider(model,settings,321)
         a=provider.fit(d,p,12); b=provider.fit(rev,p,13)
         self.assertIs(a,b)
@@ -84,18 +61,3 @@ class ProductionInputs(unittest.TestCase):
         fresh=CountProvider(model,settings,321).fit(rev,p,14)
         np.testing.assert_array_equal(b.weights,fresh.weights)
         np.testing.assert_array_equal(b.points,fresh.points)
-
-    def test_gaussian_risk_replay_is_opt_in(self):
-        data = {"y":(.1*np.random.default_rng(321).normal(size=20)).tolist()}
-        kw = dict(model="gaussian_scale",method="moment",location_grid=[1.,1.e-5],
-            interest={"family":"ig_epsilon"},baseline=dict(family="half_t",df=4,scale=25),
-            candidates=[-20,-19,0,20],reps=3)
-        replay = epss(data,**kw,ig_paper_rep=0).attrs["settings"]
-        gate = replay["path_admissibility"]["moment"]
-        self.assertEqual((gate["risk_engine"],gate["accepted"]),("gaussian_ig_paper_quadrature",3))
-        self.assertAlmostEqual(replay["moment"]["target_reference"][0],-4.846233690731603,places=13)
-        for extra in ({},{"ig_paper_rep":0,"reference":-3.}):
-            audit = epss(data,**kw,**extra).attrs["settings"]
-            self.assertNotIn("risk_engine",audit["path_admissibility"]["moment"])
-            if "reference" in extra:
-                self.assertEqual(audit["moment"]["target_reference"],[-3.])

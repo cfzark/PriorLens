@@ -50,11 +50,3 @@ class PaperClarke(unittest.TestCase):
         self.assertTrue(np.isnan(f.epss[0]) and np.isposinf(f.min_kl[0]))
         for kwargs in [dict(candidates=[0,1]),dict(clarke_alpha=0),dict(clarke_variant="bad")]:
             with self.assertRaises(ValueError): epss(d,model="normal_known",method="clarke",**kwargs)
-
-    def test_plot_cap_is_not_an_estimate(self):
-        fn=runpy.run_path(str(Path(__file__).resolve().parents[1]/"plotting/reproduce_clarke.py"))["display_means"]
-        d=pd.DataFrame(dict(variant=["each_own"]*4,status=["ok","ok","all_infinite_kl","no_valid_candidate"],
-                            min_kl=[0,1,np.inf,np.nan],epss=[2,8,np.nan,np.nan]))
-        r=fn(d,["variant"],8).iloc[0]
-        self.assertEqual((r.mean_epss,r.capped_reps,r.included_reps),(6.,1,3))
-        self.assertTrue(np.isnan(d.epss[2]))

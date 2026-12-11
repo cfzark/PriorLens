@@ -25,7 +25,7 @@ The result is a pandas DataFrame with one row per method, target and prior setti
 
 ### `data`
 
-Supply a Python mapping or JSON file. Gaussian, Poisson, binomial and NIG presets take `y`; Eight Schools also takes aligned standard errors `s`, and Lupus takes aligned, preprocessed `x`. A row is a school in Eight Schools and one observation in the other built-ins. See [the three observed datasets](../data/README.md).
+Supply a Python mapping or JSON file. Gaussian, Poisson, binomial and NIG presets take `y`; Eight Schools also takes aligned standard errors `s`, and Lupus takes aligned, preprocessed `x`. A row is a school in Eight Schools and one observation in the other built-ins. See [the three observed datasets](../examples/easy/realdata/).
 
 ### `config`
 
@@ -218,25 +218,25 @@ Built-in curvature weak-prior inflation factor, finite and greater than 1 (defau
 ---
 
 <details>
-<summary>Paper reproduction options</summary>
+<summary>Random streams and optional fit caches</summary>
 
-Use these settings with the datasets and prior pairs from the corresponding paper experiments.
+Use these optional controls to compare settings with shared random inputs or to reuse fits.
 
 ### `seed_scheme`
 
-`"sha256_64_v2"` (default) or `"sha256_32_v1"` for compatible older runs. Section 5 `paper_rep` requires the 64-bit scheme.
+`"sha256_64_v2"` (default) or `"sha256_32_v1"` for compatible older runs.
 
 ### `method_seeds`
 
 Mapping from method keys to unsigned 64-bit seeds for replaying saved streams. `seed` remains the fallback.
 
+### `risk_aggregation`
+
+Reduce the moment-based risks before comparing sample sizes: `mean` or `median`. The logistic preset defaults to median; the other presets and custom models default to mean.
+
 ### `bootstrap_orders`
 
 A bank of accepted zero-based observed-row index sequences for nested bootstrap moment matching. Supply one row per replicate, covering all retained sample sizes and satisfying the same admissibility rules.
-
-### `bootstrap_stream`
-
-`"nested"` (default) or `"midge_prefix"` for the historical Midge risk bank. The historical stream requires NIG moment matching and cannot be combined with `bootstrap_orders`.
 
 ### `lupus_count_cache`
 
@@ -245,17 +245,5 @@ Lupus-only boolean, off by default. Reuses bounded-cache IS18 fits for identical
 ### `school_batch`
 
 Boolean, off by default. Enables deterministic grouped Eight Schools fits on the 801-node grid for the supported observed-subsample design.
-
-### `paper_rep`
-
-Section 5 replay ID for the corresponding dataset, prior pair, targets and path budgets. Use −1 for observed runs where available or the zero-based simulation index for that design. Resolves historical streams and grids for the applicable coverage, moment and Wasserstein runs. It does not generate observations.
-
-### `lupus_paper_rep`
-
-Lupus-specific replay switch (−1 for observed, 0–24 for the matching simulated data). It reconstructs the archived numerical settings and streams. Prefer `paper_rep` for the full Section 5 dispatch.
-
-### `ig_paper_rep`
-
-Section 5.1 Gaussian scale or Eight Schools IG replay ID (0–49). Use the matching dataset and prior pair. The settings are defined in the [replay dispatcher](../priorlens/replay/compact_settings.py).
 
 </details>

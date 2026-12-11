@@ -34,8 +34,7 @@ def sampling_controls(model, methods, stan, adapter, stan_backend, nuts_options,
 
 
 def discrepancy_controls(model, methods, target, clarke_estimator, clarke_max_fits, lin_estimator,
-        cp_region, knn_k, posterior_draws, paper_rep, ig_paper_rep,
-        lupus_paper_rep):
+        cp_region, knn_k, posterior_draws):
     """Resolve the estimator for the declared target, separately from the sampler."""
     if clarke_estimator not in (None,"analytic","knn") or (clarke_estimator and "clarke" not in methods):
         raise ValueError("clarke_estimator is for clarke: analytic or knn")
@@ -56,8 +55,6 @@ def discrepancy_controls(model, methods, target, clarke_estimator, clarke_max_fi
     knn_k = 5 if knn_k is None else knn_k
     if neighbors and (knn_k >= posterior_draws or (cp_region=="knn_hdr" and posterior_draws//3 < max(20,knn_k+1))):
         raise ValueError("posterior_draws too small for the requested kNN estimator")
-    if neighbors and any(v is not None for v in (paper_rep,ig_paper_rep,lupus_paper_rep)):
-        raise ValueError("kNN estimates are separate analyses, not paper replay")
     return neighbors, knn_k, lin_estimator, clarke_estimator
 
 
@@ -142,16 +139,17 @@ def target_grid(model, target, targets, interest, field, location, step, locatio
     return group, target, fixed, locs, interests
 
 
-def prepare_model(stack, audit, stan, truncation, model, scale_only, options, adapter,
-        methods, data, row_fields, stan_backend, nuts_options, sobol_power,
-        interests, stan_response, stan_response_placeholder, stan_finite_moments,
-        stan_prior_mean_field, baseline, group):
+def prepare_model(request, stack, audit, *, model, scale_only, options, methods, data,
+                  row_fields, nuts_options, interests, baseline, group):
     """Build the selected preset, adapter or Stan row model and validate its inputs.
 
     Temporary bounded Stan source and compiled-model resources belong to
     the caller's exit stack. Return the model and its validated data; do not
     fit candidate posteriors or treat sampler diagnostics as proof of propriety.
     """
+    stan = request.stan
+    truncation = request.truncation
+    adapter = request.adapter
     if scale_only:
         from priorlens.models.scale_prior import ScaleModel
     if stan:
@@ -168,15 +166,15 @@ def prepare_model(stack, audit, stan, truncation, model, scale_only, options, ad
         impl = load_adapter(dict(adapter=adapter,stan=stan,options=options),curvature_only=methods==["curvature"])
         audit["adapter_sha256"] = hashlib.sha256(Path(adapter).read_bytes()).hexdigest()
     else:
-        impl = StanRows(stan,data,row_fields,stack,**({"nuts":nuts_options} if stan_backend=="nuts"
-                                                     else {"sobol_power":sobol_power or 12}))
+        impl = StanRows(stan,data,row_fields,stack,**({"nuts":nuts_options} if request.stan_backend=="nuts"
+                                                     else {"sobol_power":request.sobol_power or 12}))
         audit["stan_fit_diagnostics"] = impl.diagnostics
         if methods!=["coverage"]:
-            impl=StanExperiment(impl,data,interests[0],response=stan_response,placeholder=stan_response_placeholder,
-                                moments=stan_finite_moments,mean_field=stan_prior_mean_field)
-            audit["stan_rows"]=dict(design="empirical_whole_rows_with_replacement",response=stan_response,
-                placeholder=stan_response_placeholder,finite_moment_order_declared=stan_finite_moments,
-                prior_mean_field=stan_prior_mean_field,parameter_order=impl.variables)
+            impl=StanExperiment(impl,data,interests[0],response=request.stan_response,placeholder=request.stan_response_placeholder,
+                                moments=request.stan_finite_moments,mean_field=request.stan_prior_mean_field)
+            audit["stan_rows"]=dict(design="empirical_whole_rows_with_replacement",response=request.stan_response,
+                placeholder=request.stan_response_placeholder,finite_moment_order_declared=request.stan_finite_moments,
+                prior_mean_field=request.stan_prior_mean_field,parameter_order=impl.variables)
     if model not in MODELS:
         audit["posterior_propriety"] = ("adapter rule available" if callable(getattr(impl,"check_posterior_admissibility",None))
                                          else "not verified")
@@ -189,34 +187,26 @@ def prepare_model(stack, audit, stan, truncation, model, scale_only, options, ad
     return impl, data
 
 
-def fit_settings(model, impl, group, n, adapter, projections, sobol_power,
-        posterior_draws, lupus_count_cache, lupus_paper_rep, geometry_rep,
-        ig_paper_rep, school_batch, scale_only, stan_backend, nuts_options,
-        audit):
+def fit_settings(request, impl, group, *, model, scale_only, nuts_options, audit):
     """Set up posterior computation once per dataset and record its backend."""
-    settings = dict(backend="importance",sobol_power=sobol_power or 15,sobol_max_power=sobol_power or 15) if adapter else dict(backend="optimized")
+    sobol_power, projections = request.sobol_power, request.projections
+    settings = dict(backend="importance",sobol_power=sobol_power or 15,sobol_max_power=sobol_power or 15) if request.adapter else dict(backend="optimized")
     if projections is not None: settings["projections"]=projections
     if model=="lupus_logistic":
-        settings = dict(backend="importance",sobol_power=18,sobol_max_power=18,lupus_paper_is18=True)
-        if lupus_count_cache: settings["lupus_count_cache"]=True
-        if lupus_paper_rep is not None: settings["lupus_paper_rep"]=lupus_paper_rep
+        settings = dict(backend="importance",sobol_power=18,sobol_max_power=18,grouped_logistic_is18=True)
+        if request.lupus_count_cache: settings["lupus_count_cache"]=True
     if scale_only:
         for t in group: impl.validate_scale_target(t)
         if model=="eight_schools": settings.update(school_grid_size=3201)
         settings["jones_quantiles"]=8000
         settings["bounded_scale_measures"]=True
-        if ig_paper_rep is not None:
-            if n!=(8 if model=="eight_schools" else 20):
-                raise ValueError("IG paper replay expects eight schools or 20 Gaussian observations")
-            settings["ig_paper_rep"]=ig_paper_rep
-    settings["posterior_draws"]=posterior_draws
-    if geometry_rep is not None:settings["geometry_rep"]=geometry_rep
-    if school_batch or (ig_paper_rep is not None and model=="eight_schools"):
+    settings["posterior_draws"]=request.posterior_draws
+    if request.school_batch:
         settings.update(school_engine="batched",school_batch_size=16,school_cache_by_data=True,
             school_cache_size=256,school_grid_size=3201 if scale_only else 801,school_cache_quantiles=True,
             school_quantile_engine="vectorized_newton")
     if isinstance(impl,(StanRows,StanExperiment)):
-        audit["inference"] = (dict(backend="cmdstan_nuts",**nuts_options) if stan_backend=="nuts" else
+        audit["inference"] = (dict(backend="cmdstan_nuts",**nuts_options) if request.stan_backend=="nuts" else
                               dict(backend="bridgestan_importance",sobol_power=sobol_power or 12))
     else: audit["inference"] = settings
     return settings

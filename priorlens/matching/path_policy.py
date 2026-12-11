@@ -17,7 +17,6 @@ class PathPolicy:
         self.model, self.data, self.empirical = model, data, empirical
         self.policy, self.limit, self.audit = policy, limit, audit
         self.bank = None
-        self.prefix_paths = 0
         self.hook = getattr(model, "check_posterior_admissibility", None)
         standard = type(model) is BuiltinModel
         if policy == "redraw_whole_path" and not callable(self.hook):
@@ -90,23 +89,8 @@ class PathPolicy:
 
     def risk_bank(self,sampler,seed,sizes):
         if self.bank is None:
-            sizes=sorted(set(sizes).union(getattr(self,"paper_sizes",())))
+            sizes=sorted(set(sizes))
             self.bank = RiskDatasetBank(sampler,seed,sizes,path_gate=self.accept)
-            if self.prefix_paths:
-                lo,hi=min(sizes),max(sizes)
-                if lo<2 or sampler.invalid_policy!="redraw_baseline_proper":
-                    raise DefinitionError("midge_prefix requires a conditional Jeffreys-baseline bootstrap with shortest size >=2")
-                legacy_law=RiskDatasetBank(sampler,seed).law
-                y=np.asarray(sampler.data["y"])
-                for i in range(self.prefix_paths):
-                    rng=np.random.default_rng(seed_for(seed,"risk_shared_by_size_v1",legacy_law,lo,i))
-                    def propose():
-                        first=rng.integers(len(y),size=lo)
-                        # A rejected prefix cannot be repaired by later observations.
-                        # Do not consume its unused tail, as in the archived stream.
-                        tail=rng.integers(len(y),size=hi-lo) if np.ptp(y[first]) else np.repeat(first[0],hi-lo)
-                        return sampler.model.subset(sampler.data,np.r_[first,tail],auxiliary=True)
-                    self.bank.paths[i]=self.accept(i,propose,lambda seq,k:sampler.model.subset(seq,np.arange(k)))
             for path,indices in enumerate(getattr(self,"orders",())):
                 full=sampler.model.subset(sampler.data,indices,auxiliary=True)
                 invalid=self.first_invalid(full,lambda seq,k:sampler.model.subset(seq,np.arange(k)))
