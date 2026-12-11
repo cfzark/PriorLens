@@ -5,4 +5,3 @@ recursive-include plotting *.py
 recursive-include tests *.py
 recursive-include tests/fixtures *.yaml
 recursive-include tools *.py
-recursive-include configs *.yaml

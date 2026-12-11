@@ -64,7 +64,7 @@ Optional per-method unsigned 64-bit seeds for replaying a saved analysis. Unlist
 
 ## Running a configuration
 
-For a new analysis, write one YAML using the [public options](preset.md). Python `epss(config=...)`, `run(path, output)`, and the CLI `run --spec` all evaluate that file through the same request and numerical defaults. Only a YAML with an explicit `schema_version: 1` uses the older task interface, which supports resumption and has its own declared configuration contract. For explicit task manifests, use `priorlens run --spec` and start from the [manifest example](../configs/risk_components_smoke.yaml). Its YAML defines a model, data, prior pair, targets, candidate semantics, method presets and backend. Keep a stable installation for a run. To fit Stan posteriors without EPSS, use the separate [posterior-only YAML](../examples/lupus_stan/posterior.yaml):
+For a new analysis, write one YAML using the [public options](preset.md). Python `epss(config=...)`, `run(path, output)`, and the CLI `run --spec` all evaluate that file through the same request and numerical defaults. Only a YAML with an explicit `schema_version: 1` uses the older task interface, which supports resumption and has its own declared configuration contract. For explicit task manifests, use `priorlens run --spec` and start from the [risk components example](../examples/advanced/risk_components.yaml). Its YAML defines a model, data, prior pair, targets, candidate semantics, method presets and backend. Keep a stable installation for a run. To fit Stan posteriors without EPSS, use the separate [posterior-only YAML](../examples/lupus_stan/posterior.yaml):
 
 ```bash
 priorlens posterior --spec examples/lupus_stan/posterior.yaml --output results/lupus_posterior
@@ -83,19 +83,19 @@ the numerical runtime against the original plan.
 For task-level scheduling, plan the run, execute each task group and then merge:
 
 ```bash
-priorlens plan --spec configs/risk_components_smoke.yaml
-priorlens run-task-group --manifest results/fixtures/risk_components_smoke/manifest.tsv --group-index 0 --group-size 10
-priorlens merge --root results/fixtures/risk_components_smoke
+priorlens plan --spec examples/advanced/risk_components.yaml
+priorlens run-task-group --manifest results/advanced/risk_components/manifest.tsv --group-index 0 --group-size 10
+priorlens merge --root results/advanced/risk_components
 ```
 
-The second command runs group 0. Run all remaining groups before merging.
+Group 0 covers all four tasks in this example. For larger runs, execute every group before merging.
 For independent serial workers, set `OPENBLAS_NUM_THREADS=1` and
 `OMP_NUM_THREADS=1`. Use `priorlens run --resume` with the original specification
 to continue a partially completed run.
 
 ### Manifest method options
 
-These keys belong in entries under `methods` in the advanced manifest. See the [manifest example](../configs/risk_components_smoke.yaml) for the YAML structure and the [resolver](../priorlens/methods/registry.py) for accepted values. The compact interface has its own [preset](preset.md) and [general](general.md) parameters.
+These keys belong in entries under `methods` in the advanced manifest. See the [risk components example](../examples/advanced/risk_components.yaml) for the YAML structure and the [resolver](../priorlens/methods/registry.py) for accepted values. The compact interface has its own [preset](preset.md) and [general](general.md) parameters.
 
 #### Identity and scope
 

@@ -168,7 +168,7 @@ class RiskMomentsShared(unittest.TestCase):
         self.assertNotEqual(first.law, changed.law)
 
     def test_planner_shares_seed_across_prior_cells_and_methods(self):
-        spec = load_spec(ROOT/"configs/risk_components_smoke.yaml")
+        spec = load_spec(ROOT/"examples/advanced/risk_components.yaml")
         spec["prior_grid"] = [{"prior_id": "a", "mean": 0.}, {"prior_id": "b", "mean": 1.}]
         tasks = resolved_tasks(spec)
         seeds = {t["method"]["risk_data_seed"] for t in tasks}
@@ -188,7 +188,7 @@ class RiskMomentsShared(unittest.TestCase):
         self.assertTrue(all(c == checksums[0] for c in checksums))
 
     def test_planner_rejects_impossible_candidate_moment(self):
-        spec = load_spec(ROOT/"configs/risk_components_smoke.yaml")
+        spec = load_spec(ROOT/"examples/advanced/risk_components.yaml")
         spec.update(model={"name": "nig"}, data={"y": [-1, 0, 1, 2]}, priors={"interest": INFO, "baseline": BASE}, prior_grid=[{"prior_id": "one"}], methods=[{"preset": "reimherr_project_bootstrap_v2"}], candidates={"values": [-1, 0], "meaning": "baseline_size_offset", "unit": "observation"})
         with self.assertRaises(UndefinedMoment):
             resolved_tasks(spec)
@@ -200,7 +200,7 @@ class RiskMomentsShared(unittest.TestCase):
         self.assertEqual(result["status"], "undefined_moment")
 
     def test_worker_persists_undefined_moment_without_done(self):
-        spec = load_spec(ROOT/"configs/risk_components_smoke.yaml")
+        spec = load_spec(ROOT/"examples/advanced/risk_components.yaml")
         spec["methods"] = spec["methods"][:1]
         with tempfile.TemporaryDirectory() as directory:
             spec["output_root"] = directory

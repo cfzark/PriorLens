@@ -110,7 +110,7 @@ class AuditFixes(unittest.TestCase):
             build_paths(model, data, post, post, [1], "bootstrap_deletion", 1,
                 np.random.default_rng(1), invalid_path_policy="redraw_whole_path", max_path_redraws=2,
                 admissibility_check=lambda d: model.check_posterior_admissibility(d, JEFFREYS))
-        spec = load_spec(ROOT / "configs/nig_smoke.yaml")
+        spec = load_spec(ROOT / "tests/fixtures/nig_smoke.yaml")
         spec["methods"] = [{"preset": "cp_bootstrap_deletion_v2", "region": "central", "paths": 2}]
         spec["candidates"] = {"values": [0, 1], "meaning": "number_deleted", "unit": "observation"}
         with self.assertRaisesRegex(DefinitionError, "Unknown method preset"):
@@ -130,7 +130,7 @@ class AuditFixes(unittest.TestCase):
             with self.assertRaises(DefinitionError):
                 posterior.target(bad)
             self.assertTrue(np.isfinite(posterior.target(good).mean).all())
-        spec = load_spec(ROOT / "configs/eight_schools_smoke.yaml")
+        spec = load_spec(ROOT / "tests/fixtures/eight_schools_smoke.yaml")
         spec["targets"][2]["coordinates"][0]["variable"] = "theta[3]"
         with self.assertRaisesRegex(DefinitionError, "same original school"):
             resolved_tasks(spec)
@@ -163,14 +163,14 @@ class AuditFixes(unittest.TestCase):
         self.assertEqual(seed_for(123, "fit", 1), expected)
         seeds = {seed_for(123, "task", i, scheme="sha256_64_v2") for i in range(100000)}
         self.assertEqual(len(seeds), 100000)  # Regression, not a mathematical guarantee.
-        spec = load_spec(ROOT / "configs/normal_smoke.yaml")
+        spec = load_spec(ROOT / "tests/fixtures/normal_smoke.yaml")
         spec["seed_scheme"] = "sha256_64_v2"
         first = resolved_tasks(spec)
         spec["prior_grid"].append({"prior_id": "new", "mean": 2.})
         self.assertTrue({t["task_key"] for t in first} <= {t["task_key"] for t in resolved_tasks(spec)})
 
     def test_production_budgets_explicit(self):
-        spec = load_spec(ROOT / "configs/normal_smoke.yaml")
+        spec = load_spec(ROOT / "tests/fixtures/normal_smoke.yaml")
         spec["run_mode"] = "production"
         with self.assertRaisesRegex(DefinitionError, "explicit"):
             resolved_tasks(spec)
@@ -179,7 +179,7 @@ class AuditFixes(unittest.TestCase):
         self.assertTrue(resolved_tasks(spec))
 
     def test_runtime_errors_recorded_but_not_completed(self):
-        spec = load_spec(ROOT / "configs/normal_smoke.yaml")
+        spec = load_spec(ROOT / "tests/fixtures/normal_smoke.yaml")
         spec["methods"] = spec["methods"][:1]
         spec["prior_grid"] = spec["prior_grid"][:1]
         for error, status in [(DefinitionError("deliberate definition error"), "definition_error"),
@@ -268,7 +268,7 @@ class CentralRegions(unittest.TestCase):
 
     def test_central_region_spec_and_calibration_isolation(self):
         from priorlens.execution.calibration import context
-        spec = load_spec(ROOT / "configs/nig_smoke.yaml")
+        spec = load_spec(ROOT / "tests/fixtures/nig_smoke.yaml")
         spec["candidates"].update(meaning="number_deleted")
         spec["methods"] = [{"preset": "cp_subsample_deletion_v2", "paths": 1, "region": "central"}]
         central = resolved_tasks(spec)[0]

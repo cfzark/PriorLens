@@ -94,4 +94,4 @@ inference:
   posterior_reuse: none
 execution: {}
 seed: 20260312
-output_root: results/fixtures/risk_components_smoke
+output_root: results/advanced/risk_components

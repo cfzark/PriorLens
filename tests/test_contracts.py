@@ -102,7 +102,7 @@ class Contracts(unittest.TestCase):
         np.testing.assert_allclose([r["candidate_curvature"] for r in curves],np.arange(8)+.005,atol=2e-6)
 
     def test_worker_rejects_runtime_change(self):
-        spec = load_spec(ROOT/"configs/normal_smoke.yaml")
+        spec = load_spec(ROOT/"tests/fixtures/normal_smoke.yaml")
         with tempfile.TemporaryDirectory() as directory:
             spec["output_root"] = directory
             plan = prepare(spec)
@@ -111,7 +111,7 @@ class Contracts(unittest.TestCase):
 
     def test_calibration_roundtrip_and_context_gate(self):
         from priorlens.execution.calibration import calibrate
-        spec = load_spec(ROOT/"configs/normal_smoke.yaml")
+        spec = load_spec(ROOT/"tests/fixtures/normal_smoke.yaml")
         spec["prior_grid"] = [{"prior_id":"center","mean":0.}]
         spec["candidates"] = {"meaning":"number_deleted","values":[0,1,2],"unit":"observation"}
         spec["methods"] = [{"preset":"cp_subsample_deletion_v2","paths":2,"region":"equal_tail"}]
@@ -131,7 +131,7 @@ class Contracts(unittest.TestCase):
             with self.assertRaises(DefinitionError): resolved_tasks(spec)
 
     def test_worker_rejects_task_tampering(self):
-        spec = load_spec(ROOT/"configs/normal_smoke.yaml")
+        spec = load_spec(ROOT/"tests/fixtures/normal_smoke.yaml")
         with tempfile.TemporaryDirectory() as directory:
             spec["output_root"] = directory
             plan = prepare(spec)
@@ -183,19 +183,19 @@ class Contracts(unittest.TestCase):
                     for alias in node.names: self.assertNotIn(alias.name.split(".")[0],("prioreffect","prioreffect_v2"))
 
     def test_source_faithful_scope(self):
-        spec=load_spec(ROOT/"configs/eight_schools_smoke.yaml")
+        spec=load_spec(ROOT/"tests/fixtures/eight_schools_smoke.yaml")
         spec["methods"]=[{"preset":"jones_source_faithful"}]
         with self.assertRaises(DefinitionError): resolved_tasks(spec)
 
     def test_grid_ids_preserve_seed_on_refinement(self):
-        spec=load_spec(ROOT/"configs/normal_smoke.yaml")
+        spec=load_spec(ROOT/"tests/fixtures/normal_smoke.yaml")
         before={t["task_key"] for t in resolved_tasks(spec)}
         spec["prior_grid"].insert(1,{"prior_id":"refined","mean":-.5})
         after={t["task_key"] for t in resolved_tasks(spec)}
         self.assertTrue(before.issubset(after))
 
     def test_workflow_resume_corruption_and_completion(self):
-        spec=load_spec(ROOT/"configs/normal_smoke.yaml")
+        spec=load_spec(ROOT/"tests/fixtures/normal_smoke.yaml")
         spec["prior_grid"]=spec["prior_grid"][:1];spec["methods"]=spec["methods"][:2]
         with tempfile.TemporaryDirectory() as directory:
             spec["output_root"]=directory

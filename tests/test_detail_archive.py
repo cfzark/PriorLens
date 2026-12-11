@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class DetailTests(unittest.TestCase):
     def test_manifest_cp_pairs_the_actual_subsets_not_fit_seeds(self):
-        spec = load_spec(ROOT/"configs/clarke_central_smoke.yaml")
+        spec = load_spec(ROOT/"tests/fixtures/clarke_central_smoke.yaml")
         spec["methods"] = [dict(preset="cp_subsample_deletion_v2", paths=7, region="central")]
         spec["candidates"].update(meaning="number_deleted",values=[0,1])
         def plan(): return resolved_tasks(spec)

@@ -207,7 +207,7 @@ class SchoolFocalFast(unittest.TestCase):
         self.assertEqual(c[0]["risk_components"]["risk_cache_hits"], 0)
 
     def test_planner_filters_morita_and_grouped_workflow(self):
-        spec = load_spec(ROOT / "configs/eight_schools_smoke.yaml")
+        spec = load_spec(ROOT / "tests/fixtures/eight_schools_smoke.yaml")
         spec.update(priors={"interest": INFO, "baseline": BASE}, prior_grid=[{"prior_id": "one"}], inference=FAST)
         spec["methods"] = [self.method(), {"preset": "morita_2012_case2_schools_mc_v2", "targets": ["hyper_log"],
             "epsilon_c": 10, "morita_design": "new_schools_empirical_s", "prior_predictive_reps": 2,

@@ -121,7 +121,7 @@ class ClarkeCentral(unittest.TestCase):
                          {"preset": "clarke_tkl_v2", "central_tkl_orders": [16, 32]}]:
             with self.subTest(settings=settings), self.assertRaises(DefinitionError):
                 resolve_method(settings)
-        spec = load_spec(ROOT / "configs/clarke_central_smoke.yaml")
+        spec = load_spec(ROOT / "tests/fixtures/clarke_central_smoke.yaml")
         spec["methods"] = [{"preset": "clarke_tkl_v2", "region": {"wrong_target": "central"}}]
         with self.assertRaises(DefinitionError):
             resolved_tasks(spec)
@@ -140,7 +140,7 @@ class ClarkeCentral(unittest.TestCase):
         self.assertAlmostEqual(result["selected_region_diagnostics"]["p_mass"], .95, places=7)
 
     def test_six_task_workflow(self):
-        spec = load_spec(ROOT / "configs/clarke_central_smoke.yaml")
+        spec = load_spec(ROOT / "tests/fixtures/clarke_central_smoke.yaml")
         with tempfile.TemporaryDirectory() as directory:
             spec["output_root"] = directory
             plan = prepare(spec)

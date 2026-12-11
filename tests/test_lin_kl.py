@@ -57,7 +57,7 @@ class LinKLTests(unittest.TestCase):
         with self.assertRaises(ValueError): epss(config=cfg,lin_aggregation="median")
 
     def test_manifest_paths_are_paired(self):
-        spec=yaml.safe_load((ROOT/"configs/clarke_central_smoke.yaml").read_text())
+        spec=yaml.safe_load((ROOT/"tests/fixtures/clarke_central_smoke.yaml").read_text())
         spec["methods"]=[dict(id=order,preset="lin_kl_predictive",paths=12,lin_aggregation=order)
                          for order in lin.ORDERS]
         spec["candidates"].update(meaning="informative_fresh_size_reduction",values=[-2,0,2])

@@ -145,7 +145,7 @@ class MoritaVersions(unittest.TestCase):
             resolve_method({"preset": "morita_curvature_v2", "epsilon_c": 10})
 
     def test_versioned_planner_analytic_needs_no_smoke_mc_defaults(self):
-        spec = load_spec(ROOT / "configs/normal_smoke.yaml")
+        spec = load_spec(ROOT / "tests/fixtures/normal_smoke.yaml")
         spec["run_mode"] = "production"
         spec["methods"] = [{"preset": "morita_2008_conjugate_1d_v2", "epsilon_c": 10000}]
         spec["candidates"]["meaning"] = "pseudo_sample_size"

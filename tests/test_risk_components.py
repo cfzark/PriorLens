@@ -154,7 +154,7 @@ class RiskComponents(unittest.TestCase):
             validate_risk_settings(self.method(theta_star=[0., -1.]), BuiltinModel("nig"))
 
     def test_planner_accepts_auto_multivariate_reference(self):
-        spec = load_spec(Path(__file__).resolve().parents[1]/"configs/normal_smoke.yaml")
+        spec = load_spec(Path(__file__).resolve().parents[1]/"tests/fixtures/normal_smoke.yaml")
         spec.update(model={"name": "nig"}, priors={"interest": {"family": "nig", "mu0": 0., "tau0_sq": 1., "kappa": 4., "eta": 3.}, "baseline": {"family": "jeffreys"}}, prior_grid=[{"prior_id": "one"}], methods=[{"preset": "wiesenfarth_project_plugin_v2"}], candidates={"values": [0, 1], "meaning": "informative_size_reduction", "unit": "observation"})
         self.assertEqual(len(resolved_tasks(spec)), 1)
         old = copy.deepcopy(spec)
