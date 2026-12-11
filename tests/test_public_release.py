@@ -1,5 +1,4 @@
 from pathlib import Path
-import importlib.util
 import json
 import tempfile
 import unittest
@@ -75,11 +74,6 @@ class PublicReleaseTests(unittest.TestCase):
         from priorlens import epss
         with self.assertRaisesRegex(TypeError, "paper_rep"):
             epss({"y":[0., 1.]}, model="normal_known", paper_rep=0)
-
-    def test_option_catalog_complete(self):
-        spec=importlib.util.spec_from_file_location('release_check',ROOT/'tools/check_release.py')
-        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-        self.assertEqual(module.check()['status'],'pass')
 
 
 if __name__=='__main__':unittest.main()

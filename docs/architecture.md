@@ -46,9 +46,9 @@ numerical settings. A region defines its own-posterior mass, cross-probability,
 density coordinates and boundary-tie handling. A method defines its data law,
 loss, aggregation order, sign and tie rule.
 
-From the repository root, run `python -m unittest discover -s tests` to test the
-package and `python tools/check_release.py` to check documentation links,
-parameter coverage and example inputs.
+Run `python -m unittest discover -s tests` from the repository root to test the
+package, including local documentation links, section anchors, parameter
+coverage and example inputs.
 
 ## Advanced entry points
 
@@ -76,14 +76,6 @@ Use `--backend importance` for the BridgeStan route. Use a fresh output director
 <summary>Batch execution and manifest method options</summary>
 
 ### Batch execution
-
-On a Slurm cluster, submit a manifest-based analysis with the generic worker:
-
-```bash
-sbatch --account=YOUR_ACCOUNT --cpus-per-task=1 --mem=4G --time=00:20:00 \
-  --export=ALL,SPEC=configs/risk_components_smoke.yaml,OUTPUT=results/nig_batch \
-  tools/run_slurm.sh
-```
 
 Use the same installed version for every task in a batch. The runner checks
 the numerical runtime against the original plan.
