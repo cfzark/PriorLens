@@ -13,7 +13,7 @@ SKIP = {".git", ".venv", "__pycache__", "build", "dist", "results", "figures", "
 TEXT = {".md", ".py", ".stan", ".json", ".yaml", ".yml", ".toml", ".in", ".sh",
         ".csv", ".svg", ".txt", ".rst", ".cfg", ".tsv", ".html"}
 # Match file references in command examples as well as Markdown links.
-INPUT = re.compile(r"(?<![\w/])(?:examples|tests/fixtures|plotting|tools)/[\w./-]+\.(?:yaml|json|py|stan|sh)\b")
+INPUT = re.compile(r"(?<![\w/])(?:examples|tests/fixtures|docs/assets|tools)/[\w./-]+\.(?:yaml|json|py|stan|sh)\b")
 
 
 def text_files(root):

@@ -23,4 +23,4 @@ jobs:
         working-directory: ${{ runner.temp }}
       - run: python -m unittest discover -s tests
       - run: python examples/run_demo.py nig --output results/ci-midge
-      - run: python plotting/plot_epss.py --input results/ci-midge/epss.csv --output figures/ci-midge
+      - run: python examples/plot_epss.py --input results/ci-midge/epss.csv --output figures/ci-midge

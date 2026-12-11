@@ -13,7 +13,7 @@ from matplotlib.patches import Circle, FancyBboxPatch
 from priorlens import epss
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def plot(output: Path) -> None:

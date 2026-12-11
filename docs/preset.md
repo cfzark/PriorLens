@@ -161,6 +161,13 @@ Maximum replacement proposals per path, default 1000. A higher cap cannot make a
 
 A new directory for `epss.csv` and `settings.json`. Omit it to return the DataFrame without writing a directory. On failure, check `failure.json` before reading partial archives.
 
+If you set `output="results/demo"`, run the [plotting example](../examples/plot_epss.py)
+from the repository root to save `epss.pdf` and `epss.png` in a new directory.
+
+```bash
+python examples/plot_epss.py --input results/demo/epss.csv --output figures/demo
+```
+
 ### `details`
 
 `"summary"` (default) writes the summary and settings when `output` is supplied. `"paths"` adds `paths.csv.gz` for methods with pathwise selections. `"candidates"` adds `candidates.csv.gz` and paths where applicable. Both detail levels require `output`. A CP split tie can have `best_m=0` and `best_abs_m>0`; use `float_precision="round_trip"` when re-reading candidate CSVs for exact tie checks.
