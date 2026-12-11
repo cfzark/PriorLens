@@ -55,7 +55,7 @@ def main():
     easy.add_argument("--nuts-options",type=json.loads,help="JSON per-fit NUTS controls, e.g. '{\"chains\":4,\"sampling\":1000}'")
     easy.add_argument("--projections",type=int,help="Sliced Wasserstein direction count for custom models (default 64)")
     easy.add_argument("--seed",type=int,help="Master seed for a new analysis (default 20260312)")
-    easy.add_argument("--seed-scheme",choices=["sha256_64_v2","sha256_32_v1"],help="Compact default: sha256_64_v2; 32-bit mode for older non-paper runs")
+    easy.add_argument("--seed-scheme",choices=["sha256_64_v2","sha256_32_v1"],help=argparse.SUPPRESS)
     easy.add_argument("--lupus-count-cache",action="store_true",default=None,
                       help="Pair IS18 scrambles by observed counts and reuse identical fits")
     easy.add_argument("--school-batch",action="store_true",default=None,help="Batch deterministic Section 5.3 school posterior fits")

@@ -42,19 +42,19 @@ def compact_target(raw, model):
     return TargetSpec("+".join(names), coords)
 
 
-def candidate_grid(method, values, n, model):
+def candidate_grid(method, values, n, model, *, varying_side="baseline"):
     """Resolve compact-entry defaults; these are not the paper replay grids."""
-    minimum_size = 4 if model == "nig" and method == "moment" else 2 if model in {"nig", "eight_schools"} else 1
     if values is None:
-        values = {"coverage": range(n-minimum_size+1), "wasserstein": range(n),
-                  "moment": range(minimum_size-n, n), "curvature": range(401),
-                  "clarke": range(2 if model == "normal_known" else 1, 9), "lin": range(1-n, n)}[method]
+        values = {"coverage": range(min(20,n)+1), "wasserstein": range(21),
+                  "moment": range(-n,21) if varying_side=="baseline" else range(-20,n+1),
+                  "curvature": range(401), "clarke": range(2 if model == "normal_known" else 1, 9),
+                  "lin": range(-20,n+1)}[method]
     values = list(values)
     if not values or any(type(m) is not int for m in values) or values != sorted(set(values)):
         raise ValueError("candidates must be increasing distinct integers")
     if ((method not in {"moment", "lin"} and values[0] < 0)
             or (method == "coverage" and values[-1] > n)
-            or (method == "lin" and max(map(abs, values)) >= n)):
+            or (method == "lin" and values[-1] > n)):
         raise ValueError("Invalid candidates for this method and sample size")
     if method == "clarke" and values[0] < 1:
         raise ValueError("Clarke searches positive pseudo-sample sizes")

@@ -217,7 +217,7 @@ def resolved_tasks(spec):
                     from priorlens.methods import lin_kl
                     if "adapter" in spec["model"]: raise DefinitionError("Lin KL requires a built-in scalar conjugate model")
                     lin_kl.validate_target(model,target)
-                    grid=lin_kl.signed_grid(len(data["y"]),candidates["values"])
+                    grid=lin_kl.signed_grid(len(data["y"]),candidates["values"],legacy=True)
                 else:
                     grid = validate_grid(candidates["values"], expected, len(data["y"]), candidates.get("min_retained", 3 if model.name == "nig" else 1))
                 if method["name"] in {"reimherr", "wiesenfarth"}:

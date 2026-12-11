@@ -46,7 +46,20 @@ def _scalar_deletion(model, data, info, base, k, orders, detail):
     totals[:, k == 0] = y.sum()
     totals[:, counts == 0] = 0
     full = [scalar_rv(model,p,len(y),y.sum()) for p in (info,base)]
-    terms = [exact_terms(full[1-j],scalar_rv(model,p,counts,totals)) for j,p in enumerate((info,base))]
+    def arm(fixed, prior):
+        if isinstance(prior,BoxBaseline) and np.any(counts==0):
+            # Empty bounded prior and nonempty truncated posterior are different
+            # laws. Evaluate each block, preserving the analytic nonempty curve.
+            empty = counts==0
+            terms = [np.empty(totals.shape) for _ in range(3)]
+            for mask in (empty,~empty):
+                if mask.any():
+                    subset_terms = exact_terms(fixed,scalar_rv(model,prior,counts[mask],totals[:,mask]))
+                    for out,value in zip(terms,subset_terms):
+                        out[:,mask] = value
+            return terms
+        return exact_terms(fixed,scalar_rv(model,prior,counts,totals))
+    terms = [arm(full[1-j],p) for j,p in enumerate((info,base))]
     return _finish([arm[0] for arm in terms], terms, k, len(orders), detail)
 
 
@@ -140,8 +153,7 @@ def estimate_targets(impl,data,info,baseline,targets,grid,seed,provider,writers,
     path law; return the rule label and results in target order.
     """
     # Preserve the analytic one-dimensional coverage route when available.
-    allow_scalar_law = (not isinstance(baseline, BoxBaseline) or
-                        (len(targets) == 1 and len(data["y"]) not in grid))
+    allow_scalar_law = not isinstance(baseline, BoxBaseline) or len(targets) == 1
     results = [None]*len(targets)
     regional = []
     for j,t in enumerate(targets):

@@ -21,7 +21,7 @@ class BoxBaseline(dict):
     """Internal effective prior. Bounds participate in fit/cache fingerprints."""
 
 
-def resolve_baseline(model, baseline, option, methods, *, lin_knn=False, clarke_knn=False):
+def resolve_baseline(model, baseline, option, methods, *, lin_knn=False, clarke_knn=False, clarke_variant="full"):
     """Return the effective baseline and its audit record for the entire grid.
 
     Only recognized improper built-in baselines receive automatic support
@@ -46,8 +46,20 @@ def resolve_baseline(model, baseline, option, methods, *, lin_knn=False, clarke_
     if clarke_knn:
         unsupported.discard("clarke")
     if unsupported:
-        raise DefinitionError(f"Unsupported baseline truncation combination: {model}/{baseline['family']} with {sorted(unsupported)}. "
-                              "Use baseline_truncation=False with an admissible candidate grid to request the original prior.")
+        advice = []
+        if "lin" in unsupported:
+            advice.append('For Lin, use lin_estimator="knn" to keep the bounded baseline.')
+        if "clarke" in unsupported:
+            if clarke_variant == "full":
+                advice.append('For full-KL Clarke, use clarke_estimator="knn" to keep the bounded baseline. '
+                              'Start with a small positive candidate grid: Clarke enumerates multisets.')
+            else:
+                advice.append(f'Clarke variant "{clarke_variant}" has no bounded-baseline estimator; '
+                              'the kNN alternative estimates full KL only.')
+        advice.append("For analytic KL, specify a supported proper conjugate baseline, or explicitly set "
+                      "baseline_truncation=False to use the original improper baseline with an admissible candidate grid.")
+        raise DefinitionError(f"Unsupported baseline truncation combination: {model}/{family} with {sorted(unsupported)}. "
+                              "The analytic formulas do not apply to the bounded baseline. " + " ".join(advice))
     bounds = {}
     for name, default in defaults.items():
         supplied = isinstance(option, dict) and name in option

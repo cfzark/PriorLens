@@ -50,6 +50,18 @@ The [release inventory](../release_manifest.json) records checksums for the ship
 
 ## Advanced entry points
 
+For ordinary analyses set only `seed`. Two compatibility options remain readable in saved configurations:
+
+### `seed_scheme`
+
+Stream derivation: `sha256_64_v2` by default; `sha256_32_v1` replays older streams.
+
+### `method_seeds`
+
+Optional per-method unsigned 64-bit seeds for replaying a saved analysis. Unlisted methods use `seed`.
+
+## Running a configuration
+
 For a new analysis, write one YAML using the [public options](preset.md). Python `epss(config=...)`, `run(path, output)`, and the CLI `run --spec` all evaluate that file through the same request and numerical defaults. Only a YAML with an explicit `schema_version: 1` uses the older task interface, which supports resumption and has its own declared configuration contract. For explicit task manifests, use `priorlens run --spec` and start from the [manifest example](../configs/risk_components_smoke.yaml). Its YAML defines a model, data, prior pair, targets, candidate semantics, method presets and backend. Keep a stable installation for a run. To fit Stan posteriors without EPSS, use the separate [posterior-only YAML](../examples/lupus_stan/posterior.yaml):
 
 ```bash

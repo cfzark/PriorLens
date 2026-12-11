@@ -82,8 +82,14 @@ class BaselineSupportTests(unittest.TestCase):
 
     def test_unsupported_is_not_an_unbounded_fallback(self):
         for key in ["clarke","lin"]:
-            with self.assertRaisesRegex(ValueError,"Unsupported baseline truncation combination"):
+            with self.assertRaisesRegex(ValueError,"Unsupported baseline truncation combination") as error:
                 epss({"y":[1,2,3]},model="normal_known",method=key)
+            self.assertIn(f'{key}_estimator="knn"', str(error.exception))
+            self.assertIn("baseline_truncation=False", str(error.exception))
+        for variant in ("baseline_only", "each_own"):
+            with self.assertRaisesRegex(ValueError,"kNN alternative estimates full KL only") as error:
+                epss({"y":[1,2,3]},model="normal_known",method="clarke",clarke_variant=variant)
+            self.assertNotIn('clarke_estimator="knn"', str(error.exception))
         for mapping in [{"v":[1,2]},{"sigma2":[0,1]},{"mu":[2,1]}]:
             with self.assertRaises(ValueError):
                 resolve_baseline("nig",{"family":"jeffreys"},mapping,["coverage"])

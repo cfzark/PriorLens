@@ -73,7 +73,7 @@ def check(check_manifest=True):
            if isinstance(cls, ast.ClassDef) for n in cls.body if isinstance(n, ast.AnnAssign)}
     )
     headings = set()
-    for guide in ('preset.md', 'general.md'):
+    for guide in ('preset.md', 'general.md', 'architecture.md'):
         content = (ROOT/'docs'/guide).read_text(encoding='utf-8')
         headings.update(re.findall(r'^#{2,3} `([a-z_][a-z0-9_]*)`$', content, re.MULTILINE))
     for option in sorted(compact_parameters - headings):

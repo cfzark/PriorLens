@@ -1,7 +1,60 @@
 """Admissibility and data paths shared across compact prior-grid cells."""
+import numpy as np
+from priorlens.core import DefinitionError, InadmissiblePosterior, UndefinedMoment
 from priorlens.models.builtin import BuiltinModel
 from priorlens.matching.path_policy import PathPolicy
 from priorlens.matching.moments import check_target_moments
+
+
+def admissible_grid(key, grid, *, automatic, model, data, baseline, interests, targets, moment):
+    """Share a grid only if each requested target would use it on its own."""
+    if key not in {"coverage","lin","moment"}:
+        return grid
+    n = len(data["y"])
+    varying_baseline = key=="moment" and moment["preset"]=="reimherr_project_bootstrap_v2"
+    priors = ([baseline,*interests] if key=="coverage" else [baseline] if varying_baseline else interests)
+    grids = [_target_grid(key, grid, automatic, model, data, n, varying_baseline, priors, target, moment)
+             for target in targets]
+    if any(not np.array_equal(g,grids[0]) for g in grids[1:]):
+        def describe(g):
+            return f"{g[0]}:{g[-1]}" if np.all(np.diff(g)==1) else str(g.tolist())
+        choices = "; ".join(f"{t.id}={describe(g)}" for t,g in zip(targets,grids))
+        raise DefinitionError(f"Targets have different automatic candidate grids for {key}: {choices}. "
+                              "Use separate calls or specify explicit candidates admissible for every target.")
+    return grids[0]
+
+
+def _target_grid(key, grid, automatic, model, data, n, varying_baseline, priors, target, moment):
+    """Check one target, including all its coordinates if it is joint."""
+    accepted = []
+    for m in grid:
+        size = n+int(m) if varying_baseline else n-int(m)
+        if size < 0:
+            raise DefinitionError(f"Candidate m={m} requests a negative data size")
+        try:
+            for prior in priors:
+                if callable(getattr(model,"check_candidate_size",None)):
+                    if model.check_candidate_size(size,prior) is not None:
+                        raise DefinitionError("check_candidate_size must return None or raise on an impossible size")
+                if size==0:
+                    if target.focal_unit_id:
+                        raise InadmissiblePosterior("Cannot remove a required focal unit")
+                    check = getattr(model,"check_posterior_admissibility",None)
+                    if not callable(check) or not (type(model) is BuiltinModel or getattr(model,"supports_empty_data",False)):
+                        raise InadmissiblePosterior("Empty data require a capable adapter (supports_empty_data and a propriety check)")
+                    check(model.subset(data,[]),prior)
+                elif size==1 and isinstance(model,BuiltinModel) and model.name=="nig":
+                    model.check_posterior_admissibility(model.subset(data,[0]),prior)
+                if key=="moment" and isinstance(model,BuiltinModel):
+                    check_target_moments(model,data,prior,target,2 if moment["risk"]=="posterior_mse" else 1,sample_size=size)
+                elif key=="moment" and size==0:
+                    check_target_moments(model,model.subset(data,[]),prior,target,2 if moment["risk"]=="posterior_mse" else 1)
+        except (InadmissiblePosterior,UndefinedMoment):
+            if not automatic or m==0:
+                raise
+            continue
+        accepted.append(m)
+    return np.asarray(accepted)
 
 
 def prepare_paths(key, model, impl, data, baseline, interests, group, moment, grid, n,

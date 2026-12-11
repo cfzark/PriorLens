@@ -5,8 +5,7 @@ import json
 from time import perf_counter, process_time
 import numpy as np
 import pandas as pd
-from priorlens.core import Coordinate, UndefinedMoment, digest, seed_scope, write_json
-from priorlens.matching.moments import check_target_moments
+from priorlens.core import Coordinate, digest, seed_scope, write_json
 from priorlens.inference.provider import PosteriorProvider
 from priorlens.methods import coverage, moment as moment_method
 
@@ -25,7 +24,7 @@ from priorlens.execution.compact_setup import (
     discrepancy_controls, kl_controls, curvature_controls,
     model_defaults, target_grid, prepare_model, fit_settings,
 )
-from priorlens.execution.compact_paths import prepare_paths
+from priorlens.execution.compact_paths import prepare_paths, admissible_grid
 from priorlens.execution.request import AnalysisRequest
 from priorlens.execution.validation import method_plan
 
@@ -88,7 +87,8 @@ def _run_cells(request: AnalysisRequest, *, _chunk=None):
         supplied=request.candidates.get("clarke") if isinstance(request.candidates,dict) else request.candidates
         knn_workload(len(data["y"]),candidate_grid("clarke",supplied,len(data["y"]),model),len(locs),request.clarke_max_fits)
     baseline, support = resolve_baseline(model if model in MODELS else None,baseline,request.baseline_truncation,methods,
-                                        lin_knn=lin_estimator=="knn",clarke_knn=clarke_estimator=="knn")
+                                        lin_knn=lin_estimator=="knn",clarke_knn=clarke_estimator=="knn",
+                                        clarke_variant=clarke_variant)
     scale_only = model=="gaussian_scale" or (model=="eight_schools" and
         any(p.get("family")=="ig_epsilon" for p in [baseline,*interests]))
     if scale_only:
@@ -172,15 +172,18 @@ def _run_cells(request: AnalysisRequest, *, _chunk=None):
                     from priorlens.inference.count_provider import CountProvider
                     shared_provider=CountProvider(impl,settings,seed)
                 supplied = request.candidates.get(key) if isinstance(request.candidates,dict) else request.candidates
-                grid = candidate_grid(key,supplied,n,model)
+                side = "target" if key=="moment" and moment["preset"]=="wiesenfarth_project_plugin_v2" else "baseline"
+                proposed = candidate_grid(key,supplied,n,model,varying_side=side)
+                grid = admissible_grid(key,proposed,automatic=supplied is None,model=impl,data=data,
+                                       baseline=baseline,interests=interests,targets=group,moment=moment)
                 if key=="lin":
                     if isinstance(impl,StanExperiment): impl.active=baseline
                     if lin_estimator=="knn":
                         shared_provider=provider_type(impl,settings)
-                        bank=lin_kl.neighbor_bank(shared_provider,data,baseline,target,reps,seed,request.posterior_draws,knn_k)
+                        bank=lin_kl.neighbor_bank(shared_provider,data,baseline,target,reps,seed,request.posterior_draws,knn_k,size=n-grid[0])
                     else:
                         lin_kl.validate_target(impl,target)
-                        bank=lin_kl.predictive_totals(impl,data,baseline,reps,seed)
+                        bank=lin_kl.predictive_totals(impl,data,baseline,reps,seed,size=n-grid[0])
                     audit["lin"]=dict(aggregation=lin_aggregation,tie="min_abs_split_zero",
                         sampling="baseline_joint_ppd_nested",paired_across_prior_locations=True)
                 if key=="clarke":
@@ -193,28 +196,6 @@ def _run_cells(request: AnalysisRequest, *, _chunk=None):
                         from math import comb
                         audit["clarke"].update(estimator="knn",clarke_max_fits=request.clarke_max_fits,
                             baseline_fits_upper_bound=len(locs)*sum(comb(n+int(m)-1,int(m)) for m in grid))
-                # Restrict only auto-generated ranges by known mathematical
-                # moment conditions. User-supplied impossible grids must fail.
-                if supplied is None and key=="moment" and model=="nig":
-                    reimherr = moment["preset"]=="reimherr_project_bootstrap_v2"
-                    varying = [baseline] if reimherr else [interest if fixed else prior_at(interest,field,v) for v in locs]
-                    def valid_offsets(t):
-                        valid = []
-                        for m in grid:
-                            try:
-                                for p in varying:
-                                    check_target_moments(impl,data,p,t,2 if moment["risk"]=="posterior_mse" else 1,
-                                        sample_size=int(n+m if reimherr else n-m))
-                            except UndefinedMoment:
-                                continue
-                            valid.append(m)
-                        return valid
-                    valid = valid_offsets(target)
-                    if any(valid_offsets(t)!=valid for t in group[1:]):
-                        raise ValueError("Targets have different automatic moment grids; use an explicit admissible grid or separate calls")
-                    if 0 not in valid:
-                        raise ValueError("The full-data NIG target lacks the moment required by this method")
-                    grid = np.asarray(valid)
                 audit["candidates"][key] = grid.tolist()
                 orders, gate = prepare_paths(
                     key, model, impl, data, baseline, interests, group, moment,

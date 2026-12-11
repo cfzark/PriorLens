@@ -9,11 +9,11 @@ ORDERS = ("select_then_average", "average_then_select")
 MODELS = ("normal_known", "poisson_gamma", "beta_binomial")
 
 
-def signed_grid(n, values):
+def signed_grid(n, values, *, legacy=False):
     m = np.asarray(values)
     if (m.ndim != 1 or not m.size or m.dtype.kind not in "iu" or
-            np.any(m[1:]<=m[:-1]) or m[0]<=-n or m[-1]>=n):
-        raise DefinitionError("Lin KL requires increasing distinct signed integers with -N < m < N")
+            np.any(m[1:]<=m[:-1]) or m[-1]>n or (legacy and (m[0]<=-n or m[-1]>=n))):
+        raise DefinitionError("Invalid Lin KL candidate grid for the requested predictive sizes")
     return m
 
 
@@ -28,14 +28,14 @@ def posterior(model, prior, n, total):
     return posterior_parameters(model, prior, n, total, failures_first=True)
 
 
-def predictive_totals(model, data, baseline, reps, seed):
-    """Each row has a shared latent and all 2N-1 nested fresh prefixes; no observed rows appended."""
-    n=len(data["y"]); shape=(reps,2*n-1)
+def predictive_totals(model, data, baseline, reps, seed, *, size=None):
+    """Use the legacy stream width for old grids; extend it for larger fresh samples."""
+    n=len(data["y"]); width=max(2*n-1,size or 0); shape=(reps,width)
     p=posterior(model,baseline,n,np.sum(data["y"]))
     rng=np.random.default_rng(seed)
     if model.name=="normal_known":
         latent=rng.normal(p[0],np.sqrt(p[1]),size=(reps,1))
-        totals=np.arange(1,2*n)*latent+model.options.get("sigma",1.)*rng.normal(size=shape).cumsum(axis=1)
+        totals=np.arange(1,width+1)*latent+model.options.get("sigma",1.)*rng.normal(size=shape).cumsum(axis=1)
     elif model.name=="poisson_gamma":
         latent=rng.gamma(p[0],1/p[1],size=(reps,1))
         totals=rng.poisson(latent,size=shape).cumsum(axis=1)
@@ -45,11 +45,14 @@ def predictive_totals(model, data, baseline, reps, seed):
     return p,totals
 
 
-def loss_bank(model,prior,p,totals,grid):
-    n=(totals.shape[1]+1)//2
+def loss_bank(model,prior,p,totals,grid,*,n):
     k=n-signed_grid(n,grid)
     a,b=p
-    u,v=posterior(model,prior,k,totals[:,k-1])
+    if max(k)>totals.shape[1]:
+        raise DefinitionError("Predictive bank is too short for this Lin grid")
+    sums=totals[:,np.maximum(k-1,0)].copy()
+    sums[:,k==0]=0
+    u,v=posterior(model,prior,k,sums)
     if model.name=="normal_known":
         d=.5*(np.log(v/b)+(b+(u-a)**2)/v-1)
     elif model.name=="poisson_gamma":
@@ -83,8 +86,9 @@ def cell(model,data,info,base,target,grid,reps,seed,order=ORDERS[0],bank=None,*,
     validate_target(model,target)
     if order not in ORDERS: raise DefinitionError(f"Choose lin_aggregation from {ORDERS}")
     grid=signed_grid(len(data["y"]),grid)
-    p,totals=predictive_totals(model,data,base,reps,seed) if bank is None else bank
-    loss=loss_bank(model,info,p,totals,grid)
+    n=len(data["y"])
+    p,totals=predictive_totals(model,data,base,reps,seed,size=n-grid[0]) if bank is None else bank
+    loss=loss_bank(model,info,p,totals,grid,n=n)
     return summarize(grid,loss,order,on_paths)
 
 
@@ -100,7 +104,7 @@ def summarize(grid,loss,order,on_paths):
             [dict(path=i,signed_m=int(m)) for i,m in enumerate(sel)])
 
 
-def neighbor_bank(provider, data, base, target, reps, seed, budget, k):
+def neighbor_bank(provider, data, base, target, reps, seed, budget, k, *, size=None):
     """One fixed baseline comparison cloud and one nested predictive dataset per path."""
     from priorlens.core import seed_for
     from priorlens.matching.neighbors import target_cloud, KNNReference
@@ -111,20 +115,24 @@ def neighbor_bank(provider, data, base, target, reps, seed, budget, k):
     reference = KNNReference(target_cloud(post,target,budget,rng("baseline_cloud")),k)
     latent = post.sample(reps,rng("baseline_latent"))
     generator = rng("predictive")
-    size = 2*len(data["y"])-1
+    n = len(data["y"])
+    size = max(2*n-1,size or 0)
     paths = [model.simulate([latent[v][s] for v in model.variables],size,generator,data) for s in range(reps)]
-    return reference, paths
+    return reference, paths, n
 
 
 def neighbor_cell(provider,bank,info,target,grid,seed,budget,order,on_paths=None):
     """Fit fresh-prefix posteriors; numerical streams are paired across prior settings."""
     from priorlens.core import seed_for
     from priorlens.matching.neighbors import target_cloud
-    reference, paths = bank
-    n = (len(paths[0]["y"])+1)//2
+    reference, paths, n = bank
     loss = np.empty((len(paths),len(grid)))
     for s,path in enumerate(paths):
         for j,m in enumerate(grid):
+            if m==n and s:
+                # The target prior and baseline cloud do not depend on this path.
+                loss[s,j] = loss[0,j]
+                continue
             prefix = provider.model.subset(path,np.arange(n-int(m)))
             stamp = seed_for(seed,"lin_knn","candidate_fit",s,int(m)) % (2**32-1)
             post = provider.fit(prefix,info,stamp)

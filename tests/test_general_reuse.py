@@ -82,5 +82,16 @@ class GeneralReuse(unittest.TestCase):
             epss(config=cfg,targets=["beta1","beta1"])
         with self.assertRaisesRegex(ValueError,"target or"):
             epss(config=cfg,targets=["beta0"],target="beta0")
-        with self.assertRaisesRegex(ValueError,"different automatic"):
-            epss(ROOT/"examples/nig/data.json",model="nig",targets=["mu","sigma2"],method="moment")
+
+    def test_nig_group_must_not_shorten_a_marginal_grid(self):
+        opts = dict(data=ROOT/"examples/nig/data.json",model="nig",method="moment",reps=20,seed=3)
+        for targets in (["mu","sigma2"], ["sigma2","mu"]):
+            with self.subTest(targets=targets), patch.object(PosteriorProvider,"fit",side_effect=AssertionError("unexpected fit")):
+                with self.assertRaisesRegex(ValueError,"different automatic") as error:
+                    epss(**opts,targets=targets)
+                self.assertIn("mu=-5:20",str(error.exception))
+                self.assertIn("sigma2=-3:20",str(error.exception))
+        # These are two separate analyses: a marginal and a single joint target.
+        for target,lower in [("mu",-5),(["mu","sigma2"],-3)]:
+            result = epss(**dict(opts,reps=1),target=target)
+            self.assertEqual(result.attrs["settings"]["candidates"]["moment"],list(range(lower,21)))

@@ -61,6 +61,8 @@ A string selects a marginal (`"mu"`). A list selects one joint posterior (`["mu"
 
 A list of separate targets, for example `["mu", "sigma2", ["mu", "sigma2"]]`. Use this or `target`. Grouping is available for coverage, Wasserstein and moment matching. Targets share eligible fits, while losses and EPSS remain target-specific. Grouped moment matching uses the baseline-mean reference.
 
+If separate targets would use different automatic candidate grids, the call reports each grid and stops. Run the targets separately to keep their defaults, or pass an explicit `candidates` grid valid for all of them. This differs from `target=["mu", "sigma2"]`, a single joint target whose candidates must satisfy both coordinates' requirements.
+
 ---
 
 ## Priors and grids
@@ -89,7 +91,7 @@ The prior to compare against. Use the same dictionary schema as [`interest`](#in
 
 Default `"auto"` puts fixed finite bounds on known improper built-in baselines. Bounds are in natural units: Normal flat or Jeffreys bounds `mu` to [−1e6, 1e6]; Poisson flat or Jeffreys bounds `lambda` to [1e−6, 1e6]; NIG Jeffreys uses those respective bounds for `mu` and `sigma2`. NIG `flat_mu_ig` bounds only `mu`.
 
-Supply a mapping such as `{"mu": [-5, 5]}` to override named bounds, or `False` to use the original prior on an admissible grid. Analytic Lin and Clarke do not accept these automatically bounded baselines. Compare the same mathematical priors in both directions when swapping them. Custom Stan instead uses [`truncation`](general.md#truncation).
+Supply a mapping such as `{"mu": [-5, 5]}` to override named bounds. To keep the bounded baseline with Lin or full-KL Clarke, use `lin_estimator="knn"` or `clarke_estimator="knn"`; start Clarke with a small positive candidate grid. The region-restricted Clarke variants have no bounded-baseline estimator. For analytic KL, specify a supported proper conjugate baseline, or set `baseline_truncation=False` to use the original prior on an admissible grid. Turning truncation off changes the prior, not just how KL is evaluated. Custom Stan instead uses [`truncation`](general.md#truncation).
 
 ### `field`
 
@@ -113,7 +115,21 @@ Explicit list of distinct finite values, in output order. This replaces `locatio
 
 ### `candidates`
 
-Increasing distinct integers, or a dictionary keyed by method. Candidate meanings depend on the [method](methods.md#candidate-grids). Include zero except for Clarke, which searches positive sizes. The default grid depends on the method and observed sample size. Regard a selected endpoint as conditional on the finite search.
+Increasing distinct integers, or a dictionary keyed by method. Include zero except for Clarke. With `N` observed units, the ordinary defaults are inclusive:
+
+| Method | Candidates | What varies |
+|---|---|---|
+| Coverage | 0 to min(20, N) | Observed units deleted on either side |
+| Wasserstein | 0 to 20 | Predictive units added on either side |
+| Moment, baseline side (Reimherr default) | −N to 20 | Baseline uses N+m units |
+| Moment, target side (Wiesenfarth default) | −20 to N | Target uses N−m units |
+| Lin | −20 to N | Target uses N−m fresh predictive units |
+| Clarke | 2 to 8 for the Gaussian known-variance preset, otherwise 1 to 8 | Pseudo-sample size |
+| Curvature | 0 to 400 | Hypothetical sample size |
+
+Zero retained units means the prior alone, not a fitted posterior based on the original data. Automatic ranges exclude sizes known to be inadmissible or lacking a required moment, and exclude empty samples when the backend cannot verify them. Coverage must support the same size in both arms. Actual subset and path checks still apply. Explicit grids are validated, not silently shortened. See `result.attrs["settings"]["candidates"]` for the resolved grid and [method definitions](methods.md#candidate-grids) for signs and aggregation.
+
+The default grids for coverage, Wasserstein, moment and Lin have changed. To reproduce an earlier search, pass the original run's saved `candidates` explicitly. If many paths select a grid endpoint, check how the estimate changes over a wider admissible range.
 
 ### `reps`
 
@@ -218,17 +234,7 @@ Built-in curvature weak-prior inflation factor, finite and greater than 1 (defau
 ---
 
 <details>
-<summary>Random streams and optional fit caches</summary>
-
-Use these optional controls to compare settings with shared random inputs or to reuse fits.
-
-### `seed_scheme`
-
-`"sha256_64_v2"` (default) or `"sha256_32_v1"` for compatible older runs.
-
-### `method_seeds`
-
-Mapping from method keys to unsigned 64-bit seeds for replaying saved streams. `seed` remains the fallback.
+<summary>Risk summaries, saved bootstrap paths and optional fit caches</summary>
 
 ### `risk_aggregation`
 

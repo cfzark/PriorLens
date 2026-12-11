@@ -95,5 +95,5 @@ class NearestNeighborMatching(unittest.TestCase):
                              lambda g,l,s: curves.append(l))
         p=lin_kl.posterior(model,base,6,sum(data["y"]))
         totals=np.array([np.cumsum(d["y"]) for d in bank[1]])
-        oracle=lin_kl.loss_bank(model,info,p,totals,grid)
+        oracle=lin_kl.loss_bank(model,info,p,totals,grid,n=len(data["y"]))
         np.testing.assert_allclose(curves[0],oracle,atol=.09,rtol=.07)

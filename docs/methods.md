@@ -17,7 +17,17 @@ For user options, see [Preset parameters](preset.md) and [General parameters](ge
 
 ## Coverage
 
-Both arms share nested subsets from a random permutation of the observed rows. The positive arm deletes rows on the target side, and the negative arm deletes on the baseline side. At m=0 both posteriors use the full dataset. Let c1 and c2 be the reciprocal masses each posterior assigns to the other's credible region. The uncapped loss is (c1−c2)² + (min(c1,c2)−0.95)². Use central 95% regions by default. A joint central rectangle is calibrated for joint mass. The optional kNN HDR uses separate points for training, calibration and cross-coverage evaluation.
+Both arms share nested subsets from a random permutation of the observed rows. The positive arm deletes rows on the target side, and the negative arm deletes on the baseline side. At $m=0$ both posteriors use the full dataset.
+
+For a posterior pair $P,Q$, let $\mathcal C_c(P)$ and $\mathcal C_c(Q)$ be their credible regions at the same level $c=1-\alpha$ (default $0.95$). The reciprocal coverages are $r_1=P\{\mathcal C_c(Q)\}$ and $r_2=Q\{\mathcal C_c(P)\}$. Neither probability is capped at $c$. The loss is
+
+$$
+L_c(P,Q)=(r_1-r_2)^2+\bigl[c-\min\{r_1,r_2\}\bigr]^2.
+$$
+
+In the compact deletion output, `r1` is the probability the **full-data posterior** assigns to the retained-subset posterior's region; `r2` is the reverse. The full-data side is the baseline for positive deletions and the target for negative deletions. Exchanging the order of the two probabilities leaves the loss unchanged.
+
+The default regions are central 95% intervals or rectangles calibrated for joint mass. The optional kNN HDR uses separate points for training, calibration and cross-coverage evaluation.
 
 Select the smallest loss on each path and then average signed m. Exact ties prefer the smallest |m|, and opposite signs at the same magnitude contribute zero. With identical paths and the same mathematical priors, interchanging the priors reverses the signed CP result. See [implementation](../priorlens/methods/coverage.py).
 
@@ -31,7 +41,7 @@ Select the smaller scalar W2 or joint sliced W2 on each path, and average signed
 
 Reimherr-style matching uses nested bootstrap prefixes and posterior MSE about the baseline posterior target mean by default. Compare target risk at N to baseline risk at N+m. Wiesenfarth-style matching uses nested likelihood draws at a plug-in parameter and squared posterior-mean error. Compare baseline risk at N to target risk at N−m.
 
-For each candidate, reduce risks across replications before selecting the size with the closest risks. The compact Lupus preset uses median risk. The advanced manifest uses mean risk by default. Exact ties prefer the smallest |m|, with opposing equal magnitudes reported as zero. See [implementation](../priorlens/methods/moment.py).
+For each candidate, aggregate risks across replications before selecting the size with the closest risks. Both the compact and manifest interfaces default to the median for `lupus_logistic` and the mean for other built-in models. Use [`risk_aggregation`](preset.md#risk_aggregation) to choose the summary explicitly. Exact ties prefer the smallest |m|, with opposing equal magnitudes reported as zero. See [implementation](../priorlens/methods/moment.py).
 
 ## Lin
 
