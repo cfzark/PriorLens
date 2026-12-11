@@ -9,6 +9,24 @@ The runnable example is [Lupus](../examples/lupus_stan/posterior.yaml); its
 [Stan model](../examples/lupus_stan/model.stan) and [JSON](../examples/lupus_stan/data.json)
 are shown and explained in the [README](../README.md).
 
+## Run the Lupus example
+
+With [CmdStan installed](installation.md#stannuts), run from the repository root:
+
+```bash
+priorlens posterior --spec examples/lupus_stan/posterior.yaml --output results/lupus_posterior
+```
+
+To use importance sampling with the same model, follow the
+[BridgeStan setup](installation.md#bridgestan-importance-sampling) and run:
+
+```bash
+priorlens posterior --spec examples/lupus_stan/posterior.yaml --backend importance --output results/lupus_posterior_is
+```
+
+Each run compiles the model in its output directory and reuses the build across
+the prior grid.
+
 ## Configuration
 
 | Field | Meaning |

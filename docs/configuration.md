@@ -78,3 +78,29 @@ and required moments. Lin requires a nonempty predictive sample.
 Focal Schools retain the original observation exactly once and change auxiliary
 schools, with focal_protocol: fixed_observed_anchor_v1. theta[k] uses the original
 1-based school index and agrees with focal_unit_id.
+
+## Batch execution
+
+On a Slurm cluster, submit a manifest-based analysis with the generic worker:
+
+```bash
+sbatch --account=YOUR_ACCOUNT --cpus-per-task=1 --mem=4G --time=00:20:00 \
+  --export=ALL,SPEC=configs/risk_components_smoke.yaml,OUTPUT=results/nig_batch \
+  tools/run_slurm.sh
+```
+
+Use the same installed version for every task in a batch. The runner checks
+the numerical runtime against the original plan.
+
+For task-level scheduling, plan the run, execute each task group and then merge:
+
+```bash
+priorlens plan --spec configs/risk_components_smoke.yaml
+priorlens run-task-group --manifest results/fixtures/risk_components_smoke/manifest.tsv --group-index 0 --group-size 10
+priorlens merge --root results/fixtures/risk_components_smoke
+```
+
+The second command runs group 0. Run all remaining groups before merging.
+For independent serial workers, set `OPENBLAS_NUM_THREADS=1` and
+`OMP_NUM_THREADS=1`. Use `priorlens run --resume` with the original specification
+to continue a partially completed run.
