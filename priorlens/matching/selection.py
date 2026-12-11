@@ -6,6 +6,13 @@ from priorlens.core import DefinitionError, NumericalFailure
 
 @dataclass(frozen=True)
 class BidirectionalSelector:
+    """Select a signed offset from the two arms of one complete path.
+
+    A directional tie policy prioritizes its named arm before size.
+    The symmetric rule prioritizes size and splits remaining ties.
+    With an adequacy threshold, no qualifying row means unmatched;
+    a nonfinite loss instead indicates numerical failure.
+    """
     tie: str = "positive"
     delta: float | None = None
     secondary: str = "gap"

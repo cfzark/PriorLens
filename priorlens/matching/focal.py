@@ -11,6 +11,7 @@ PROTOCOL = "fixed_observed_anchor_v1"
 
 @dataclass
 class FocalAnchor:
+    """Keep one identified school's observed estimate and error in every comparison."""
     model: object
     data: dict
     unit_id: str
@@ -23,11 +24,13 @@ class FocalAnchor:
         self.pool = np.array([i for i in range(len(self.data["y"])) if i != self.index], dtype=int)
 
     def attach(self, auxiliary):
+        """Combine the observed focal school with the requested auxiliary schools."""
         result = self.model.append(self.anchor, auxiliary)
         self.check(result)
         return result
 
     def check(self, candidate):
+        """Verify the focal row occurs exactly once with unchanged data and identity."""
         if candidate["unit_ids"].count(self.unit_id) != 1:
             raise DefinitionError("Focal observation must occur exactly once")
         j = candidate["unit_ids"].index(self.unit_id)
@@ -37,6 +40,7 @@ class FocalAnchor:
             raise DefinitionError("Original school-index mapping changed")
 
     def audit(self):
+        """Record the anchor and the definition of an auxiliary-school EPSS unit."""
         return {"protocol": PROTOCOL, "focal_unit_id": self.unit_id,
                 "anchor_y": self.anchor["y"][0], "anchor_s": self.anchor["s"][0],
                 "anchor_hash": digest(self.anchor), "observed_auxiliary_count": len(self.pool),
@@ -44,6 +48,7 @@ class FocalAnchor:
 
 
 def validate_focal(model, data, target, method):
+    """Return the observed anchor for a school-specific marginal, otherwise None."""
     if not target.focal_unit_id:
         return None
     if (target.dimension != 1 or not target.coordinates[0].variable.startswith("theta[")

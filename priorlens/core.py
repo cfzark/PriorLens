@@ -35,6 +35,7 @@ class UncertifiedMoment(DefinitionError):
 
 
 def native(x):
+    """Convert arrays and scalars to JSON values, mapping nonfinite floats to None."""
     if isinstance(x, np.ndarray):
         return native(x.tolist())
     if isinstance(x, np.generic):
@@ -51,6 +52,7 @@ def native(x):
 
 
 def digest(x):
+    """Hash the canonical JSON representation used for reproducible task keys."""
     return hashlib.sha256(json.dumps(native(x), sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
 
 
@@ -65,6 +67,7 @@ _seed_scheme = ContextVar("prioreffect_seed_scheme", default="sha256_32_v1")
 
 @contextmanager
 def seed_scope(scheme):
+    """Use a seed-derivation scheme locally, restoring the previous one on exit."""
     if scheme not in SEED_SCHEMES:
         raise DefinitionError(f"Unknown seed_scheme {scheme}")
     token = _seed_scheme.set(scheme)
@@ -75,6 +78,7 @@ def seed_scope(scheme):
 
 
 def seed_for(seed, *keys, scheme=None):
+    """Derive a deterministic integer seed from a master seed and ordered keys."""
     # Direct legacy APIs retain their RNG streams. New planned experiments
     # explicitly select v2 and propagate the scope to every derived fit seed.
     scheme = scheme or _seed_scheme.get()
@@ -99,6 +103,7 @@ def write_json(path, obj):
 
 
 def weighted_quantile(values, probabilities, weights):
+    """Interpolate scalar quantiles on the cumulative mass of sorted values."""
     values, weights = np.asarray(values), np.asarray(weights)
     order = np.argsort(values)
     cdf = np.cumsum(weights[order])
@@ -123,6 +128,7 @@ class Coordinate:
             raise DefinitionError("Coordinate scale/reference must be finite and positive")
 
     def forward(self, x):
+        """Transform natural values to comparison coordinates, then divide by scale."""
         x = np.asarray(x, dtype=float)
         if self.transform == "log":
             if np.any(x <= 0):
@@ -139,6 +145,7 @@ class Coordinate:
         return x / self.scale
 
     def inverse(self, z):
+        """Undo scaling and transformation, e.g. before simulating on the natural scale."""
         from scipy.special import expit
         z = np.asarray(z) * self.scale
         if self.transform == "log":
@@ -150,6 +157,11 @@ class Coordinate:
         return z
 
     def log_jacobian(self, x):
+        """Return log |dz/dx| for z = forward(x), evaluated at natural x.
+
+        Subtract this value from the natural log density to get the log
+        density of z. Transforming draws alone needs no density correction.
+        """
         x = np.asarray(x)
         if self.transform == "log":
             j = -np.log(x)
@@ -180,14 +192,16 @@ class TargetSpec:
 
     @classmethod
     def parse(cls, d):
+        """Build a named comparison target from an ordered coordinate specification."""
         return cls(str(d["id"]), tuple(Coordinate(**c) for c in d["coordinates"]), d.get("focal_unit_id"))
 
     def values(self, draws):
-        """Project aligned joint draws to a (draw, coordinate) matrix in target order."""
+        """Transform named draw arrays into columns in target order."""
         return np.column_stack([c.forward(draws[c.variable]) for c in self.coordinates])
 
     @property
     def dimension(self):
+        """Number of comparison coordinates, not the full model dimension."""
         return len(self.coordinates)
 
 
@@ -227,11 +241,13 @@ class Measure:
             self.covariance = (delta.T * self.weights) @ delta
 
     def quantile(self, p):
+        """Use the scalar quantile function if available, else weighted points."""
         if self.values.shape[1] != 1:
             raise DefinitionError("Quantiles require scalar target")
         return self.ppf(p) if self.ppf else weighted_quantile(self.values[:, 0], p, self.weights)
 
     def interval_mass(self, lo, hi):
+        """Compute scalar interval mass using a CDF or the weights of included points."""
         if self.cdf:
             return float(self.cdf(hi) - self.cdf(lo))
         return float(self.weights @ ((self.values[:, 0] >= lo) & (self.values[:, 0] <= hi)))
@@ -251,14 +267,23 @@ class Posterior:
     accuracy: dict
 
     def sample(self, size, rng):
+        """Draw full natural parameters, returning one array per parameter name."""
         raise NotImplementedError
 
     def target(self, target, size=1024, seed=123):
+        """Project joint draws to a marginal or joint comparison measure.
+
+        The same fitted posterior can answer several target questions.
+        For example, transform each tau draw before averaging to estimate
+        E[log(tau) | data], not log(E[tau | data]). Subclasses may provide
+        an analytic or weighted representation instead of sampling.
+        """
         draws = self.sample(size, np.random.default_rng(seed))
         return Measure(target.values(draws), np.ones(size))
 
 
 def validate_grid(values, meaning, n, min_retained=1):
+    """Validate integer offsets or sizes against the declared sample-size convention."""
     x = np.asarray(values, dtype=float)
     if x.ndim != 1 or not len(x) or not np.all(np.isfinite(x)) or np.any(x != np.floor(x)):
         raise DefinitionError("Candidate values must be a nonempty finite integer list")

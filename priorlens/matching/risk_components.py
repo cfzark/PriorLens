@@ -18,10 +18,12 @@ RISK_METRICS = {"posterior_mse", "squared_mean", "posterior_variance"}
 
 
 def sampling_for(method):
+    """Resolve the pseudo-data law independently of the posterior risk metric."""
     return method.get("sampling", "bootstrap" if method["name"] == "reimherr" else "likelihood")
 
 
 def validate_risk_settings(method, model=None, target=None):
+    """Check the chosen sampling law, risk and reference for compatibility."""
     policy = method.get("risk_invalid_policy", "error")
     if policy not in {"error", "redraw_baseline_proper"}:
         raise DefinitionError("Unknown risk_invalid_policy")
@@ -61,6 +63,7 @@ def validate_risk_settings(method, model=None, target=None):
 
 
 def validate_theta(model, theta):
+    """Check the full plug-in parameter used to generate likelihood draws."""
     theta = np.asarray(theta, dtype=float)
     if theta.shape != (model.dimension,) or not np.all(np.isfinite(theta)):
         raise DefinitionError("theta_star must be a finite vector in model.variables order")
@@ -144,6 +147,7 @@ def resolve_reference(model, data, base, target, method, provider, seed):
 
 @dataclass
 class RiskSampler:
+    """Generate pseudo-datasets from observed rows or a fixed likelihood parameter."""
     model: object
     data: dict
     sampling: str
@@ -155,6 +159,7 @@ class RiskSampler:
     counts: dict = field(default_factory=dict)
 
     def draw(self, count, rng):
+        """Draw one dataset of the requested size under the configured sampling law."""
         if self.invalid_policy == "error":
             return self._draw(count, rng)
         if (self.invalid_policy != "redraw_baseline_proper" or self.model.name != "nig"
@@ -176,6 +181,7 @@ class RiskSampler:
                 return data
 
     def diagnostics(self):
+        """Report the conditional bootstrap policy and recorded sampling counts."""
         return {"policy": self.invalid_policy,
                 "data_law": "conditional_on_baseline_posterior_proper" if self.invalid_policy != "error" else "unconditional",
                 "admissibility_prior": self.admissibility_prior,
@@ -257,6 +263,11 @@ class RiskDatasetBank:
         raise InadmissiblePosterior("Whole-path bootstrap redraw limit exceeded")
 
     def draw(self, count, b):
+        """Return the dataset for replication b and the requested observation count.
+
+        In nested mode the count is a prefix length, not a signed offset.
+        A larger size extends the same sequence within that replication.
+        """
         key = (int(count), int(b))
         if self.sizes is not None and key not in self.cache:
             if count not in self.sizes:
@@ -270,6 +281,7 @@ class RiskDatasetBank:
         return self.cache[key]
 
     def checksums(self):
+        """Fingerprint generated datasets by sample size for paired-run comparisons."""
         return {str(count): digest([sampling_data(self.cache[(count, b)]) for c, b in sorted(self.cache) if c == count])
                 for count in sorted({c for c, b in self.cache})}
 

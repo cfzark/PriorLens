@@ -19,6 +19,7 @@ from priorlens.inference.quadrature import WeightedPosterior
 
 
 def mode_covariance(model, data, prior):
+    """Locate a proposal center and estimate its covariance from local curvature."""
     if model.name == "lupus_logistic":
         from priorlens.inference.quadrature import logistic_mode
         return logistic_mode(model, data, prior)
@@ -41,6 +42,13 @@ def mode_covariance(model, data, prior):
 
 
 def weight_diagnostics(log_weights, points, min_ess=500, min_relative_ess=.02, max_weight=.02, max_k=.7, anchor_efficiency=1.):
+    """Normalize importance weights and assess the numerical sample.
+
+    Return weights and diagnostics including concentration, effective
+    sample size and agreement between halves of the point set. Importance
+    ESS measures weight efficiency, not the prior effect measured by EPSS.
+    Passing these checks does not establish posterior propriety.
+    """
     log_weights = np.asarray(log_weights)
     if np.any(np.isnan(log_weights)) or not np.any(np.isfinite(log_weights)) or np.any(np.isposinf(log_weights)):
         raise NumericalFailure("Invalid importance ratios or unsupported target")
@@ -73,6 +81,12 @@ def weight_diagnostics(log_weights, points, min_ess=500, min_relative_ess=.02, m
 
 
 def importance_posterior(model, data, prior, settings, seed, mode=None, covariance=None):
+    """Approximate a posterior using scrambled Sobol points and a t mixture.
+
+    Work in unconstrained coordinates and reweight against the posterior
+    kernel. Return a weighted posterior on the natural scale. The node
+    budget controls integration, not the number of matching paths.
+    """
     if settings.get("grouped_logistic_is18"):
         if (model.name,settings.get("sobol_power"),settings.get("sobol_max_power"),
             settings.get("is_min_ess",500)) != ("lupus_logistic",18,18,500):
@@ -122,7 +136,11 @@ def importance_posterior(model, data, prior, settings, seed, mode=None, covarian
 
 
 def reweight_posterior(anchor, data, prior, settings, seed):
-    """Fixed-dimensional posterior ratios; no resampling of outer paths."""
+    """Reuse a previous posterior as an importance proposal for a new fit.
+
+    Check the new weights before reuse. An unknown normalizing constant
+    for the original fit remains unknown after reweighting.
+    """
     model = anchor.model
     if isinstance(anchor, WeightedPosterior):
         theta = anchor.points
@@ -145,6 +163,7 @@ def reweight_posterior(anchor, data, prior, settings, seed):
 
 
 def builtin_stan_data(model, data, prior):
+    """Encode a preset dataset and prior for the shared Stan model."""
     kind = ["normal_known", "poisson_gamma", "beta_binomial", "nig", "eight_schools", "lupus_logistic"].index(model.name) + 1
     families = {"normal": 1, "gamma": 1, "beta": 1, "nig": 1, "schools": 1, "student_t": 1, "flat": 2, "flat_mu_ig": 2, "jeffreys": 3}
     return {"kind": kind, "D": model.dimension, "N": len(data["y"]), "y": data["y"],
@@ -159,6 +178,7 @@ def builtin_stan_data(model, data, prior):
 
 
 def stan_posterior(model, data, prior, settings, seed):
+    """Fit by CmdStan NUTS and check chain diagnostics before returning draws."""
     try:
         import cmdstanpy
     except ImportError as e:
@@ -224,6 +244,7 @@ class PosteriorProvider:
         self.cache, self.accuracy, self.risk_cache = OrderedDict(), [], OrderedDict()
 
     def key(self, data, prior, seed, anchor=None):
+        """Identify reusable posterior fits under the configured cache policy."""
         if self.settings.get("school_cache_by_data", False):
             # This is allowed only for deterministic optimized Schools fits.
             # Target sampling retains its own original seed downstream.
@@ -231,6 +252,7 @@ class PosteriorProvider:
         return digest([data, prior, self.settings, seed, digest([anchor.data, anchor.prior, anchor.engine]) if anchor else None])
 
     def remember(self, key, post):
+        """Cache a fitted posterior according to the provider's retention policy."""
         self.cache[key] = post
         if self.settings.get("grouped_logistic_is18"):
             while len(self.cache)>4:
@@ -241,7 +263,7 @@ class PosteriorProvider:
                 self.cache.popitem(last=False)
 
     def fit_many(self, datasets, prior, seeds, anchor=None):
-        """Fit aligned dataset/seed pairs under one prior; preserve input order even when the Schools backend batches duplicate fits."""
+        """Fit one prior to multiple datasets and return posteriors in input order."""
         if len(datasets) != len(seeds):
             raise DefinitionError("fit_many needs one seed per dataset")
         if self.settings.get("school_engine", "reference") != "batched":
@@ -275,6 +297,18 @@ class PosteriorProvider:
         return output
 
     def fit(self, data, prior, seed=123, anchor=None):
+        """Return the full posterior for one dataset and prior.
+
+        Run any model-specific admissibility check before consulting the
+        cache. In auto mode use the model's optimized fit if available;
+        otherwise use the general Stan backend. Explicit importance mode
+        uses numerical reweighting of proposal points.
+
+        With importance reuse enabled, anchor supplies a previous fit.
+        Failed reuse diagnostics trigger a fresh fit, not a new dataset.
+        Use the returned posterior's target method to compare coordinates
+        or its sample method to draw parameters for predictions.
+        """
         if hasattr(self.model, "check_posterior_admissibility"):
             self.model.check_posterior_admissibility(data, prior)
         key = self.key(data, prior, seed, anchor)

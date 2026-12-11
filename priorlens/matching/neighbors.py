@@ -48,6 +48,12 @@ class KNNReference:
         self.log_rho = np.log(neighbor_radii(cKDTree(self.x),self.x,k+1)[:,0])
 
     def divergence(self, points):
+        """Estimate KL(P || Q) using the stored P cloud and new Q points.
+
+        Compare within-P and cross-cloud neighbour distances at P points.
+        Use separately generated clouds in the same coordinates. Sampling
+        noise can give a negative estimate; clipping it would create ties.
+        """
         y = cloud(points)
         if y.shape[1] != self.x.shape[1] or len(y) < self.k:
             raise DefinitionError("kNN requires matching dimensions and at least k target points")
@@ -72,11 +78,18 @@ class KNNRegion:
         self.radius = np.sort(self.radii(calibration))[int(np.ceil(mass*len(calibration)))-1]
 
     def radii(self, points):
+        """Return distance to the kth training neighbour for each query point."""
         return neighbor_radii(self.tree,points,self.k)[:,0]
 
     def coverage(self, points):
+        """Estimate region mass by the fraction of query radii below or at the cutoff."""
         return float(np.mean(self.radii(points) <= self.radius))
 
 
 def reciprocal(p, q):
+    """Evaluate each fitted region on the other cloud's held-out points.
+
+    Return P(C(Q)), Q(C(P)). Neither evaluation split is used to train
+    the neighbour tree or calibrate the corresponding probability cutoff.
+    """
     return q.coverage(p.evaluation), p.coverage(q.evaluation)

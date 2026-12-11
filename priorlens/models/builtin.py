@@ -21,6 +21,7 @@ class BuiltinModel:
 
     @property
     def default_risk_aggregation(self):
+        """Default reduction of replication risks before matching sample sizes."""
         return "median" if self.name == "lupus_logistic" else "mean"
 
     supports_moment_preflight = True
@@ -36,6 +37,12 @@ class BuiltinModel:
         self.unit = "school" if name == "eight_schools" else "observation"
 
     def check_target_moments(self, data, prior, target, order, *, sample_size=None):
+        """Check finite moments after transforming the requested coordinates.
+
+        Posterior propriety alone does not guarantee a finite risk. A
+        sample-size check can precede fitting; actual subsets may need
+        additional checks, for example when all observations coincide.
+        """
         from priorlens.models.moment_laws import certify
         return certify(self, data, prior, target, order, sample_size)
 
@@ -49,6 +56,7 @@ class BuiltinModel:
         return None
 
     def validate_prior(self, prior):
+        """Check the preset family and hyperparameters, not posterior propriety."""
         if isinstance(prior, BoxBaseline):
             self.validate_prior({k:v for k,v in prior.items() if k!="_support_box"})
             return prior
@@ -82,6 +90,7 @@ class BuiltinModel:
         return dict(prior)
 
     def validate_data(self, data):
+        """Check observed rows and prepare model-specific fields for later subsets."""
         data = dict(data)
         y = np.asarray(data["y"], dtype=float)
         if y.ndim != 1 or not np.all(np.isfinite(y)):
@@ -118,6 +127,7 @@ class BuiltinModel:
             raise DefinitionError("x_center must be finite and x_divisor finite and positive")
 
     def validate_target(self, target, data):
+        """Check coordinate names and, for a school effect, its original unit ID."""
         if self.name == "lupus_logistic":
             predictions = {"p_x_0", "p_x_0.5", "p_x_1", "p_x_1.5", "p_x_2", "risk_difference"}
             if any(c.variable not in set(self.variables) | predictions for c in target.coordinates):
@@ -139,7 +149,13 @@ class BuiltinModel:
                 raise DefinitionError("Focal original school must occur exactly once")
 
     def check_posterior_admissibility(self, data, prior):
-        """Mathematical feasible domain; deliberately independent of the backend."""
+        """Reject unsupported retained samples before invoking the solver.
+
+        For example, an unbounded NIG Jeffreys baseline needs at least two
+        distinct values. The bounded NIG implementation also needs a valid
+        unbounded proposal on nonempty subsets. An empty bounded sample
+        uses the normalized prior directly. Moment checks are separate.
+        """
         n = len(data["y"])
         family = prior["family"]
         if isinstance(prior, BoxBaseline) and n == 0:
@@ -153,6 +169,7 @@ class BuiltinModel:
             raise InadmissiblePosterior("Improper empty-data baseline posterior")
 
     def subset(self, data, indices, auxiliary=False):
+        """Select aligned rows, including repeated indices for a bootstrap sample."""
         ix = np.asarray(indices, dtype=int)
         result = dict(data)
         for name in ["y", "s", "x", "unit_ids"]:
@@ -163,6 +180,7 @@ class BuiltinModel:
         return result
 
     def append(self, data, additions):
+        """Append predictions and their design fields without replacing observed rows."""
         result = dict(data)
         for name in ["y", "s", "x"]:
             if name in data:
@@ -171,12 +189,28 @@ class BuiltinModel:
         return result
 
     def simulate_paired(self, theta, count, rng, design):
+        """Use a common design and uniform stream for paired logistic predictions.
+
+        With the same RNG state, different priors can give different binary
+        responses because they imply different success probabilities.
+        """
         if self.name != "lupus_logistic":
             return self.simulate(theta, count, rng, design)
         # Across priors, same patient and same U; outcomes need not coincide.
         return self.simulate(theta, count, rng, design, paired_binary=True)
 
     def simulate(self, theta, count, rng, design, *, paired_binary=False):
+        """Generate count new observations conditional on one full parameter vector.
+
+        Supply theta in natural model order, even for a marginal comparison.
+        For example, predicting a response for slope EPSS still needs the
+        intercept. The caller determines which posterior supplies theta.
+
+        For logistic data, sample predictors with replacement from design.
+        For schools, resample standard errors, draw a new school effect for
+        each unit and then simulate its noisy estimate. The returned rows
+        contain only new observations; use append for augmentation.
+        """
         count = int(count)
         if count < 0:
             raise DefinitionError("Negative pseudo sample size")
@@ -206,6 +240,7 @@ class BuiltinModel:
         return out
 
     def to_unconstrained(self, theta):
+        """Map natural model parameters to the solver's unconstrained coordinates."""
         z = np.array(theta, dtype=float, copy=True)
         if self.name in {"poisson_gamma", "nig", "eight_schools"}:
             z[..., -1] = np.log(z[..., -1])
@@ -214,6 +249,7 @@ class BuiltinModel:
         return z
 
     def from_unconstrained(self, z):
+        """Convert solver points back to natural parameters before prediction."""
         theta = np.array(z, dtype=float, copy=True)
         if self.name in {"poisson_gamma", "nig", "eight_schools"}:
             theta[..., -1] = np.exp(theta[..., -1])
@@ -222,6 +258,7 @@ class BuiltinModel:
         return theta
 
     def loglik(self, theta, data):
+        """Evaluate the data log likelihood for each natural parameter vector."""
         theta = np.atleast_2d(theta)
         y = np.asarray(data["y"])
         if self.name in {"normal_known", "nig"}:
@@ -238,6 +275,7 @@ class BuiltinModel:
         return (y * eta - np.logaddexp(0, eta)).sum(axis=1)
 
     def logprior(self, theta, prior):
+        """Evaluate the prior log density or kernel on the natural scale."""
         theta = np.atleast_2d(theta)
         if isinstance(prior, BoxBaseline):
             raw = {k:v for k,v in prior.items() if k!="_support_box"}
@@ -284,6 +322,12 @@ class BuiltinModel:
         return stats.t.logpdf(theta, df=prior.get("df", 7), loc=prior["loc"], scale=prior["scale"]).sum(axis=1)
 
     def logkernel(self, z, data, prior):
+        """Return the posterior log kernel in unconstrained solver coordinates.
+
+        Add log |d theta/d z| to the natural log likelihood and prior.
+        This change of variables is for integration, not an EPSS target
+        transformation.
+        """
         z = np.atleast_2d(z)
         theta = self.from_unconstrained(z)
         jac = np.zeros(len(z))
@@ -296,6 +340,7 @@ class BuiltinModel:
         return np.where(np.isfinite(value), value, -np.inf)
 
     def optimized(self, data, prior, settings=None, seed=123):
+        """Fit via the preset's bounded, conjugate, grid or logistic backend."""
         if isinstance(prior, BoxBaseline):
             from priorlens.inference.bounded import ScalarBoxPosterior, NIGBoxPosterior
             self.check_posterior_admissibility(data, prior)
@@ -308,6 +353,7 @@ class BuiltinModel:
         return logistic_posterior(self, data, prior, settings or {}, seed)
 
     def default_targets(self):
+        """Return one marginal target per model parameter, not one joint target."""
         from priorlens.core import Coordinate, TargetSpec
         return [TargetSpec(v, (Coordinate(v),)) for v in self.variables]
 
@@ -324,6 +370,7 @@ def scalar_prior(p):
 
 
 class ConjugatePosterior(Posterior):
+    """Conjugate posterior retaining the full parameter law for prediction."""
     def __init__(self, model, data, prior):
         model.check_posterior_admissibility(data, prior)
         super().__init__(model, data, prior, "analytic", {"converged": True, "engine": "analytic"})
@@ -359,6 +406,7 @@ class ConjugatePosterior(Posterior):
             self.params = {"mu": mu, "lambda": lam, "kappa": a, "eta": b}
 
     def sample(self, size, rng):
+        """Draw natural parameters jointly. For NIG, draw variance before the mean."""
         if self.model.dimension == 1:
             return {self.model.variables[0]: self.rv.rvs(size=size, random_state=rng)}
         p = self.params
@@ -367,6 +415,11 @@ class ConjugatePosterior(Posterior):
         return {"mu": mu, "sigma2": v}
 
     def target(self, target, size=1024, seed=123):
+        """Represent a marginal or joint target from the same conjugate fit.
+
+        The NIG marginals are Student t for the mean and inverse gamma
+        for the variance. For a joint comparison preserve their dependence.
+        """
         if target.dimension == 1:
             c = target.coordinates[0]
             if self.model.dimension == 1:

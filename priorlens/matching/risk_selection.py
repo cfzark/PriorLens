@@ -3,7 +3,19 @@ import numpy as np
 
 
 def signed_minimum(grid, gaps, axis=-1):
-    """Report zero for equally close opposite minimizers, even off-grid."""
+    """Choose a signed offset along the candidate axis of a finite loss array.
+
+    Break exact ties by smallest absolute offset. If both signs remain,
+    return zero even when zero is absent or is not itself a minimizer.
+    The output has the shape of gaps with the candidate axis removed.
+
+    Examples
+    --------
+    >>> int(signed_minimum([-3, 2], [0.1, 0.1]))
+    2
+    >>> int(signed_minimum([-2, 0, 2], [0.1, 0.3, 0.1]))
+    0
+    """
     m, gaps = np.asarray(grid), np.asarray(gaps)
     if m.ndim != 1 or not len(m) or gaps.shape[axis] != len(m) or not np.isfinite(gaps).all():
         raise ValueError("Expected finite risk gaps aligned with a nonempty candidate grid")

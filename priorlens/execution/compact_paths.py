@@ -7,7 +7,13 @@ from priorlens.matching.moments import check_target_moments
 
 
 def admissible_grid(key, grid, *, automatic, model, data, baseline, interests, targets, moment):
-    """Share a grid only if each requested target would use it on its own."""
+    """Check each target's candidate grid before sharing paths.
+
+    For a joint target, every coordinate must meet the moment conditions.
+    For separate targets, never silently take the intersection: doing so
+    could change a marginal estimate just by requesting another target.
+    If the defaults differ, use separate calls or an explicit common grid.
+    """
     if key not in {"coverage","lin","moment"}:
         return grid
     n = len(data["y"])

@@ -5,12 +5,14 @@ from priorlens.inference.provider import PosteriorProvider
 
 
 class CountProvider(PosteriorProvider):
+    """Reuse coefficient fits for identical logistic counts, not patient effects."""
     def __init__(self,model,settings,stream):
         super().__init__(model,settings)
         self.stream=stream
         self.hits=0
 
     def fit(self,data,prior,seed=123,anchor=None):
+        """Sort predictor-response pairs for caching without merging path selections."""
         # Patient identities are not part of the coefficient likelihood. Keep
         # preprocessing metadata, and never reuse this for patient-level targets.
         x=np.asarray(data["x"])

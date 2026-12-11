@@ -10,6 +10,11 @@ MODELS = ("normal_known", "poisson_gamma", "beta_binomial")
 
 
 def signed_grid(n, values, *, legacy=False):
+    """Validate increasing offsets m for fresh sample sizes N-m.
+
+    The current grid can include m=N (the target prior alone). The
+    legacy range requires strict bounds at both -N and N.
+    """
     m = np.asarray(values)
     if (m.ndim != 1 or not m.size or m.dtype.kind not in "iu" or
             np.any(m[1:]<=m[:-1]) or m[-1]>n or (legacy and (m[0]<=-n or m[-1]>=n))):
@@ -18,6 +23,7 @@ def signed_grid(n, values, *, legacy=False):
 
 
 def validate_target(model,target):
+    """Require one natural or linearly scaled conjugate coordinate for analytic KL."""
     if (model.name not in MODELS or target.dimension!=1 or target.focal_unit_id or
             target.coordinates[0].variable!=model.variables[0] or target.coordinates[0].transform!="identity"):
         raise DefinitionError("Lin KL supports the natural scalar (or affine-scaled) conjugate parameter")
@@ -29,7 +35,13 @@ def posterior(model, prior, n, total):
 
 
 def predictive_totals(model, data, baseline, reps, seed, *, size=None):
-    """Use the legacy stream width for old grids; extend it for larger fresh samples."""
+    """Draw nested sufficient statistics from the baseline predictive law.
+
+    Each row shares one baseline posterior draw across future observations.
+    Column j contains the sum of the first j+1 observations. Generate at
+    least 2*N-1 columns to preserve the random stream for shorter grids.
+    Return baseline posterior parameters and the matrix of prefix sums.
+    """
     n=len(data["y"]); width=max(2*n-1,size or 0); shape=(reps,width)
     p=posterior(model,baseline,n,np.sum(data["y"]))
     rng=np.random.default_rng(seed)
@@ -46,6 +58,14 @@ def predictive_totals(model, data, baseline, reps, seed, *, size=None):
 
 
 def loss_bank(model,prior,p,totals,grid,*,n):
+    """Compute analytic KL(P || Q_m) for every path and signed candidate.
+
+    P is the observed baseline posterior with parameters p. Q_m uses
+    the target prior and the first n-m new observations from that row
+    of totals. At m=0 the sizes agree but the data are different; at
+    m=n use the target prior alone. Return a matrix of shape
+    (number of paths, len(grid)) in grid order.
+    """
     k=n-signed_grid(n,grid)
     a,b=p
     if max(k)>totals.shape[1]:
@@ -65,10 +85,22 @@ def loss_bank(model,prior,p,totals,grid,*,n):
 
 
 def reduce_bank(grid,loss):
-    """Reduce a (path, signed candidate) KL matrix.
+    """Reduce a (path, signed candidate) KL matrix in both orders.
 
-    Return pathwise selections, the mean KL at each candidate, and the selection on
-    that mean curve; ties use signed_minimum.
+    Return the selected offset on each path, the mean loss curve and
+    its selected offset. A tie favors the smallest absolute offset;
+    opposite winners at that magnitude contribute zero.
+
+    Examples
+    --------
+    The first two paths prefer -1 but the third has a large loss there.
+    The mean selection is -1/3, while the mean loss is smallest at +1.
+
+    >>> import numpy as np
+    >>> chosen, curve, pooled = reduce_bank(
+    ...     [-1, 1], np.array([[0., 1.], [0., 1.], [9., 0.]]))
+    >>> chosen.tolist(), pooled
+    ([-1, -1, 1], 1)
     """
     m=np.asarray(grid)
 
@@ -93,7 +125,12 @@ def cell(model,data,info,base,target,grid,reps,seed,order=ORDERS[0],bank=None,*,
 
 
 def summarize(grid,loss,order,on_paths):
-    """Use identical aggregation and tie conventions for numerical and analytic KL."""
+    """Report both aggregation orders from a single KL matrix.
+
+    select_then_average uses the mean signed selection, which can be
+    fractional. average_then_select minimizes the mean KL by candidate.
+    Only the requested order supplies the primary epss field.
+    """
     sel,means,pooled=reduce_bank(grid,loss)
     if on_paths is not None:
         on_paths(grid,loss,sel)

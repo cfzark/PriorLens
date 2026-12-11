@@ -11,6 +11,7 @@ from priorlens.core import DefinitionError, NumericalFailure, Measure, Posterior
 
 
 def trapezoid_weights(x):
+    """Return trapezoidal integration weights for the supplied grid."""
     dx = np.diff(x)
     return np.r_[dx[0] / 2, (dx[:-1] + dx[1:]) / 2, dx[-1] / 2]
 
@@ -69,6 +70,11 @@ class SchoolPosterior(Posterior):
                          "stopping_rule": "legacy_tail_and_one_expansion", "log_normalizer": self.log_norm}
 
     def conditional_mu(self, eta):
+        """Return the conditional normal mean and variance of mu given log tau and data.
+
+        School j contributes precision 1/(s_j**2 + tau**2) after its
+        latent effect has been integrated out.
+        """
         variance = self.s ** 2 + np.exp(2 * np.asarray(eta))[..., None]
         precision = 1 / self.prior["mu_sd"] ** 2 + (1 / variance).sum(axis=-1)
         var = 1 / precision
@@ -76,6 +82,11 @@ class SchoolPosterior(Posterior):
         return mean, var
 
     def log_eta_kernel(self, eta):
+        """Integrate out mu and evaluate the marginal log kernel of eta = log(tau).
+
+        The prior is defined on tau, so the log Jacobian adds eta. This
+        integration grid does not dictate the scale used for EPSS.
+        """
         eta = np.asarray(eta)
         variance = self.s ** 2 + np.exp(2 * eta)[..., None]
         precision = 1 / self.prior["mu_sd"] ** 2 + (1 / variance).sum(axis=-1)
@@ -87,6 +98,7 @@ class SchoolPosterior(Posterior):
         return log_eta_prior + constant - .5 * quadratic + .5 * linear ** 2 / precision + .5 * np.log(2 * np.pi / precision)
 
     def eta_ppf(self, u):
+        """Invert the numerical posterior CDF of log tau at probabilities u."""
         u = np.asarray(u)
         clipped = np.clip(u, 0, np.nextafter(1., 0.))
         ix = np.clip(np.searchsorted(self.interval_cdf, clipped, side="right") - 1, 0, len(self.eta) - 2)
@@ -99,11 +111,13 @@ class SchoolPosterior(Posterior):
         return self.eta[ix] + np.clip(fraction, 0, 1) * np.diff(self.eta)[ix]
 
     def sample(self, size, rng):
+        """Draw log tau first, then conditional mu; return mu and tau on natural scales."""
         eta = self.eta_ppf(rng.random(size))
         mean, var = self.conditional_mu(eta)
         return {"mu": rng.normal(mean, np.sqrt(var)), "tau": np.exp(eta)}
 
     def target(self, target, size=1024, seed=123):
+        """Project the collapsed Schools fit onto the requested comparison scale."""
         self.model.validate_target(target, self.data)
         if target.dimension == 2:
             if {c.variable for c in target.coordinates} != {"mu", "tau"}:
@@ -217,6 +231,7 @@ def mixture_quantiles(probabilities, means, variances, weights):
 
 
 class WeightedPosterior(Posterior):
+    """Full natural-parameter points and normalized masses from a numerical fit."""
     def __init__(self, model, data, prior, points, weights, accuracy, log_normalizer=None):
         super().__init__(model, data, prior, accuracy["engine"], accuracy)
         self.points = np.asarray(points)
@@ -224,10 +239,12 @@ class WeightedPosterior(Posterior):
         self.log_normalizer = log_normalizer
 
     def sample(self, size, rng):
+        """Resample complete parameter rows with replacement using posterior masses."""
         indices = rng.choice(len(self.points), size=size, p=self.weights)
         return {v: self.points[indices, i] for i, v in enumerate(self.model.variables)}
 
     def target(self, target, size=1024, seed=123):
+        """Construct a comparison measure from the fitted joint points and weights."""
         if hasattr(self.model, "validate_target"):
             self.model.validate_target(target, self.data)
         draws = {v: self.points[:, i] for i, v in enumerate(self.model.variables)}
@@ -269,6 +286,7 @@ class WeightedPosterior(Posterior):
 
 
 def smoothed_quantile(values, weights):
+    """Estimate the 2.5%, 50% and 97.5% quantiles for grid convergence checks."""
     mean = np.sum(values * weights)
     sd = np.sqrt(max(np.sum(weights * (values - mean) ** 2), 1e-14))
     points = mean + np.sqrt(1 - .4 ** 2) * (values - mean)
@@ -287,6 +305,7 @@ def smoothed_quantile(values, weights):
 
 
 def logistic_mode(model, data, prior):
+    """Find a coefficient mode and local covariance to center the integration grid."""
     x, y = np.asarray(data["x"]), np.asarray(data["y"])
     X = np.column_stack([np.ones(len(x)), x])
     loc, scale = np.asarray(prior["loc"]), np.asarray(prior["scale"])
@@ -310,6 +329,11 @@ def logistic_mode(model, data, prior):
 
 
 def logistic_posterior(model, data, prior, settings, seed):
+    """Integrate the joint intercept and slope by adaptive Gauss-Hermite quadrature.
+
+    Refine the node order and compare moments, smoothed quantiles and the
+    log normalizer. This preset backend is distinct from importance sampling.
+    """
     mode, covariance = logistic_mode(model, data, prior)
     previous, log_previous = None, None
     error = np.inf

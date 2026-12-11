@@ -11,6 +11,12 @@ class StanCloud(WeightedPosterior):
 
 
 class StanExperiment:
+    """Adapt a fixed-dimensional Stan model to row-wise EPSS comparisons.
+
+    Design fields travel with each observed response. Prediction uses
+    generated quantities on resampled designs, not bootstrapped outcomes.
+    Models whose parameter dimension depends on N need a different adapter.
+    """
     name, unit = "stan_rows", "observation"
 
     def __init__(self, rows, data, prior, *, response, placeholder, moments, mean_field):
@@ -26,6 +32,7 @@ class StanExperiment:
 
     @staticmethod
     def names(kernel):
+        """List natural parameter names, excluding transforms and generated quantities."""
         return [indexed_name(x) for x in kernel.param_names(include_tp=False,include_gq=False)]
 
     def validate_data(self,data): return data
@@ -35,13 +42,16 @@ class StanExperiment:
             raise DefinitionError("All Stan priors must supply the same hyperparameter fields")
 
     def subset(self,data,indices,auxiliary=False):
+        """Retain complete observation rows, including all declared predictors."""
         return self.rows.subset(data,indices)
 
     def append(self,data,additional):
+        """Concatenate generated and observed rows and update the sample size."""
         return {**data, **{f:list(data[f])+list(additional[f]) for f in self.fields},
                 "N":len(data["y"])+len(additional["y"])}
 
     def optimized(self,data,prior,settings=None,seed=123):
+        """Fit the configured Stan backend and align columns with the full model order."""
         names,p,w,diag=self.rows.fitted_points(data,prior,seed)
         if len(names)!=len(self.variables) or set(names)!=set(self.variables):
             raise DefinitionError("Stan parameters must not change dimension or identity with sample size")
@@ -50,12 +60,19 @@ class StanExperiment:
         return StanCloud(self,data,prior,p,w,diag)
 
     def check_target_moments(self,data,prior,target,order):
+        """Check the user's declared moment order, not moments estimated from draws."""
         if self.moments<order:
             raise UncertifiedMoment(f"Stan cannot certify target moments; declare stan_finite_moments >= {order} only if justified")
         return dict(certified=True,source="user_declaration",order=order)
 
     def simulate(self,theta,count,rng,design):
-        """Sample whole design rows with replacement. Never give the RNG observed responses."""
+        """Generate new responses conditional on one full natural parameter vector.
+
+        Draw row indices with replacement from the empirical design. Use the
+        same indices for all predictors, and fill y with the configured
+        placeholder. The generated response must not depend on those dummy
+        values. This is a prediction step, not a new posterior fit.
+        """
         ix=rng.integers(len(self.original["y"]),size=int(count))
         d={**self.empty,**{f:[design[f][i] for i in ix] for f in self.curvature_design_fields},
            "N":int(count),"y":[self.placeholder]*int(count)}
@@ -81,11 +98,13 @@ class StanExperiment:
         return d
 
     def prior_mean(self,prior):
+        """Read the exact full natural-scale prior mean supplied for curvature matching."""
         if not self.mean_field or self.mean_field not in prior:
             raise DefinitionError("Stan Morita needs stan_prior_mean_field naming the exact full natural-coordinate prior mean")
         return np.atleast_1d(prior[self.mean_field]).astype(float)
 
     def draw_prior(self,prior,rng):
+        """Draw one full vector from the cached zero-observation prior fit."""
         key=digest(prior)
         if self.prior_cache is None or self.prior_cache[0]!=key:
             post=self.optimized(self.empty,prior,seed=int(rng.integers(1,2**31)))
@@ -101,7 +120,9 @@ class StanExperiment:
                             jacobian=False,propto=False) for x in points])
 
     def logprior(self,points,prior):
+        """Evaluate the natural-scale prior kernel by setting N to zero."""
         return self._density(points,self.empty,prior)
 
     def loglik(self,points,data):
+        """Subtract the zero-row kernel to isolate the likelihood for curvature."""
         return self._density(points,data,self.active)-self.logprior(points,self.active)

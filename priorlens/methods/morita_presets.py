@@ -20,6 +20,7 @@ VERSIONS = {
 
 
 def validate_version(model, data, prior, target, method):
+    """Check model, prior, coordinates and weakening factor for a named rule."""
     version = method.get("preset")
     if version not in VERSIONS:
         return
@@ -63,6 +64,17 @@ def validate_version(model, data, prior, target, method):
 
 
 def epsilon_prior(model, prior, target, c):
+    """Construct a weak reference prior for the selected curvature rule.
+
+    The factor c > 1 acts on variance or concentration, not directly on
+    every scale. Multiply a normal SD by sqrt(c), or divide both gamma
+    shape and rate by c. These operations preserve the respective means.
+
+    For the normal-inverse-gamma preset preserve mean variance while
+    weakening both components. For the lognormal Schools rule, weaken
+    only selected hyperparameters in their comparison coordinates.
+    Return a validated copy; the original prior is not modified.
+    """
     q = dict(prior)
     if model.name == "normal_known":
         q["sd"] *= np.sqrt(c)
@@ -96,10 +108,15 @@ def epsilon_prior(model, prior, target, c):
 
 
 def select_curve(rows, desired, candidate_key, *, log_values=False):
-    """Piecewise-linear information interpolation, not a spline of |difference|.
+    """Match the target information to a finite candidate curve.
 
-    This numerical choice is explicit: papers allow interpolation, without
-    mandating this particular interpolant. No extrapolation past the M-grid.
+    Interpolate information, not the absolute gap. Report the smallest
+    crossing as epss; if there is none, report the closest grid point
+    with ties favoring smaller sizes. epss_grid always gives the discrete
+    answer. Check match_bracketed before interpreting an endpoint.
+
+    log_values denotes log input, not log interpolation. Rows receive
+    the computed losses. No extrapolation is made beyond the grid.
     """
     ordered = sorted(rows, key=lambda r: r["m"])
     values = np.array([r[candidate_key] for r in ordered], dtype=float)
@@ -141,6 +158,12 @@ def select_curve(rows, desired, candidate_key, *, log_values=False):
 
 
 def classic_curve(model, prior, q, target, grid):
+    """Return desired curvature, weak-posterior curve and unconstrained crossing.
+
+    The expected curvature at size m is the weak prior's curvature plus
+    m times the expected information of one row. The finite grid may
+    exclude the analytic crossing.
+    """
     c = target.coordinates[0]
     if model.name == "normal_known":
         desired, start = 1 / prior["sd"] ** 2, 1 / q["sd"] ** 2
@@ -160,6 +183,12 @@ def classic_curve(model, prior, q, target, grid):
 
 
 def nig_curve(prior, q, target, grid):
+    """Compare curvature traces in mean and variance or log-variance coordinates.
+
+    Return the target trace, candidate curve, unconstrained crossing and
+    evaluation point on the chosen variance coordinate. The log case
+    uses E[log(variance)], not log(E[variance]).
+    """
     coords = {x.variable: x for x in target.coordinates}
     a, b, t = prior["kappa"], prior["eta"], prior["tau0_sq"]
     v = b / (a - 1)
@@ -182,6 +211,12 @@ def nig_curve(prior, q, target, grid):
 
 
 def school_prior_moments(prior, target):
+    """Compute the prior mean vector and covariance in the requested coordinates.
+
+    Use independent normal and lognormal hyperpriors, transforming tau
+    before taking moments. This diagonal prior covariance does not imply
+    a diagonal posterior covariance.
+    """
     means, variances = [], []
     l, v = np.log(prior["tau_scale"]), prior["tau_log_sd"] ** 2
     for c in target.coordinates:
@@ -199,6 +234,7 @@ def school_prior_moments(prior, target):
 
 
 def precision_logdet(covariance):
+    """Compute log det(covariance inverse) using a Cholesky factor."""
     if not np.all(np.isfinite(covariance)):
         raise NumericalFailure("Nonfinite Morita covariance")
     try:
@@ -227,6 +263,11 @@ def school_grid_moments(post, target):
 
 
 def school_checked_moments(post, target, provider, method):
+    """Check posterior moments by refining and widening the log-tau grid.
+
+    Denser nodes alone cannot detect missing tail mass. Compare full
+    target moments across successive grids before using the determinant.
+    """
     import copy
     from priorlens.inference.quadrature import SchoolPosterior
     from priorlens.inference.quadrature import trapezoid_weights
@@ -264,6 +305,15 @@ def school_checked_moments(post, target, provider, method):
 
 
 def schools_curve(model, data, prior, q, target, method, grid, provider, seed):
+    """Estimate expected precision determinants for the Schools plug-in rule.
+
+    Generate nested school samples at a fixed hyperparameter vector.
+    For log tau, for instance, map the mean log tau back to tau before
+    simulation. Fit with the weak prior, using that prior alone at m=0.
+
+    Average determinants, not log determinants or covariance matrices.
+    Return the log target determinant, log mean curve and simulation audit.
+    """
     desired = precision_logdet(school_prior_moments(prior, target)[1])
     # Full hyperparameter plug-in; nuisance tau uses the natural tau mean.
     tau_coordinate = next((c for c in target.coordinates if c.variable == "tau"), None)
@@ -298,6 +348,7 @@ def schools_curve(model, data, prior, q, target, method, grid, provider, seed):
 
 
 def run_version(model, data, prior, target, method, grid, provider, seed):
+    """Evaluate a named curvature rule and return its selection, curve and empty path list."""
     validate_version(model, data, prior, target, method)
     if not len(grid) or any(int(m) != m or m < 0 for m in grid) or len(set(grid)) != len(grid):
         raise DefinitionError("Morita grid must contain distinct nonnegative integers")

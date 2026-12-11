@@ -114,6 +114,19 @@ def load_posterior_spec(path):
 
 
 def validate_posterior(spec):
+    """Check a posterior-only Stan configuration without compiling or fitting.
+
+    Parameters
+    ----------
+    spec : path-like
+        YAML file with schema_version 1 and workflow "posterior".
+
+    Returns
+    -------
+    dict
+        Selected backend, planned fit count and number of targets per fit.
+        This checks inputs, not whether the posterior is proper.
+    """
     settings = load_posterior_spec(spec)
     return {'status': 'valid', 'workflow': 'posterior',
             'posterior_fits': 1 + len(settings['prior_grid']),
@@ -191,6 +204,7 @@ def importance_draws(model, settings, seed):
 
 
 def target_summaries(points, weights, names, targets, prior_id):
+    """Compute target summaries and covariances from the same weighted joint points."""
     _check_target_names(targets, names)
     draws = dict(zip(names, points.T))
     rows, covariance = [], {}
@@ -250,7 +264,33 @@ def _nuts_draws(stan, payload, settings, seed, directory, targets):
 
 
 def posterior(spec, output, backend=None):
-    """Fit baseline once plus each interest-prior cell, sharing all targets."""
+    """Fit a Stan model under several priors without estimating EPSS.
+
+    Parameters
+    ----------
+    spec : path-like
+        Posterior-only YAML accepted by validate_posterior. Fit the
+        baseline once and each target-prior setting once, sharing each
+        fit across the requested marginal and joint summaries.
+    output : path-like
+        New directory for resolved inputs, fit diagnostics and summaries.
+    backend : {"importance", "general"}, optional
+        Override the configured engine: BridgeStan importance sampling
+        or CmdStan NUTS, respectively. Supply its budget in the YAML.
+
+    Returns
+    -------
+    dict
+        Completion status, engine and fit counts. Numerical summaries are
+        in summary.csv. Passing diagnostics does not establish propriety.
+
+    Raises
+    ------
+    DefinitionError
+        The specification or required backend settings are invalid.
+    NumericalFailure
+        A posterior fit fails the numerical checks.
+    """
     settings = load_posterior_spec(spec)
     inference = settings['inference']
     if backend is not None:

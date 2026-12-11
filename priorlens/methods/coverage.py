@@ -9,12 +9,33 @@ from priorlens.matching.losses import Coverage, coverage_terms
 
 
 def select(positive, negative, k):
-    """Return signed offsets and attained losses, one per path (rows).
+    """Select a signed deletion and its minimum coverage loss on each path.
 
-    Columns are sorted deletion magnitudes. First minimize over both arms,
-    then minimize magnitude on ties. Equal winning arms at that magnitude
-    contribute zero; the returned loss is the attained minimum, not
-    necessarily the loss at zero deletion.
+    Parameters
+    ----------
+    positive, negative : ndarray, shape (n_paths, n_sizes)
+        Losses after deleting from the target or baseline side, respectively.
+        The opposite side always uses the full observed data.
+    k : ndarray, shape (n_sizes,)
+        Increasing nonnegative deletion sizes shared by both arms.
+
+    Returns
+    -------
+    offsets, minima : ndarray
+        One signed offset and one minimum loss per path. Among exact ties,
+        prefer the smallest deletion. If both arms still tie, report zero
+        for that path while keeping the attained loss.
+
+    Examples
+    --------
+    Both arms prefer deleting two units. Their signs cancel, but the
+    minimum loss is 0.1, not the loss of 0.4 at zero deletion.
+
+    >>> import numpy as np
+    >>> loss = np.array([[0.4, 0.1]])
+    >>> m, best = select(loss, loss, np.array([0, 2]))
+    >>> m.tolist(), best.tolist()
+    ([0.0], [0.1])
     """
     best = np.minimum(positive, negative)
     if not np.isfinite(best).all():
@@ -25,6 +46,11 @@ def select(positive, negative, k):
 
 
 def scalar_rv(model, prior, n, total):
+    """Construct the scalar posterior law from counts and sufficient totals.
+
+    Use the bounded law when the baseline support was restricted before
+    fitting. Clipping draws from the unrestricted law is not equivalent.
+    """
     if isinstance(prior, BoxBaseline):
         from priorlens.inference.bounded import scalar_box_law
         return scalar_box_law(model,prior,n,total)
@@ -32,6 +58,11 @@ def scalar_rv(model, prior, n, total):
 
 
 def exact_terms(fixed, varied):
+    """Return loss and both central 95% cross-coverages using scalar CDFs.
+
+    The first probability is under the fixed full-data law, evaluated
+    on the interval of the varying law. Reverse roles for the second.
+    """
     def mass(p, q):
         return p.cdf(q.ppf(.975))-p.cdf(q.ppf(.025))
     a, b = mass(fixed,varied), mass(varied,fixed)
@@ -147,10 +178,15 @@ CENTRAL_RULE = "two_arm_subsample_central95_H1_symmetric"
 
 
 def estimate_targets(impl,data,info,baseline,targets,grid,seed,provider,writers,orders):
-    """Score one or more targets on the supplied common deletion orders.
+    """Estimate coverage EPSS for each target using paired deletion paths.
 
-    Select analytic scalar or fitted-region geometry without changing the
-    path law; return the rule label and results in target order.
+    A path is a permutation of the N observed rows. At size k, retain
+    the first N-k rows on the reduced side in both arms. At zero both
+    posteriors use all N rows. Candidates are nested, not fresh samples.
+
+    Minimize within each path, then average signed offsets and attained
+    losses separately. Return a rule label and summaries in target order.
+    Shared fits do not pool losses across targets.
     """
     # Preserve the analytic one-dimensional coverage route when available.
     allow_scalar_law = not isinstance(baseline, BoxBaseline) or len(targets) == 1

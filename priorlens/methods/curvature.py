@@ -88,7 +88,14 @@ def predictive_curve(model, data, prior, epsilon, target, grid, reps, seed, step
 
 
 def builtin_curve(model,data,prior,target,grid,provider,seed,epsilon_c):
-    """Compact API: conjugate/projected trace or fixed-design logistic information."""
+    """Construct the compact pre-data information curve for a preset.
+
+    For logistic regression, evaluate the requested coefficient block at
+    the prior location. Average p*(1-p) times squared design coordinates
+    over patients, then multiply by candidate size. The design matters;
+    the observed responses do not. epsilon_c divides the prior curvature
+    to give the weak-prior contribution. Return the match and curve.
+    """
     if model.name in SCALAR or model.name == "nig":
         preset = "morita_nig_joint_trace_project_v2" if model.name == "nig" else "morita_2008_conjugate_1d_v2"
         return run_version(model,data,prior,target,dict(preset=preset,epsilon_c=epsilon_c),grid,provider,seed)[:2]

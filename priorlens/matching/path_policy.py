@@ -50,10 +50,12 @@ class PathPolicy:
                 self.requirements[count] = actual
 
     def check(self,subset,prior):
+        """Require the model hook to return None or raise InadmissiblePosterior."""
         if self.hook(subset,prior) is not None:
             raise DefinitionError("check_posterior_admissibility must return None or raise InadmissiblePosterior, not return a flag")
 
     def first_invalid(self, full, prefix):
+        """Return the first failing prefix size, prior and exception, or None."""
         for count, priors in self.requirements.items():
             subset = prefix(full,count)
             for p in priors:
@@ -64,6 +66,13 @@ class PathPolicy:
         return None
 
     def accept(self, path, propose, prefix):
+        """Propose a complete path and check all required prefixes before use.
+
+        Under redraw_whole_path, one inadmissible subset replaces the entire
+        sequence for every shared candidate and prior. The resulting sampling
+        law is conditional on passing these checks. Numerical solver failures
+        do not trigger this mechanism.
+        """
         for attempt in range(self.limit+1):
             full = propose()
             invalid = self.first_invalid(full,prefix)
@@ -83,11 +92,13 @@ class PathPolicy:
                 raise err from e
 
     def permutations(self,n,paths,seed):
+        """Generate one accepted permutation per path, without replacement within a row."""
         rng = np.random.default_rng(seed)
         return np.asarray([self.accept(i,lambda:rng.permutation(n),
             lambda seq,k:self.model.subset(self.data,np.sort(seq[:k]))) for i in range(paths)])
 
     def risk_bank(self,sampler,seed,sizes):
+        """Share nested pseudo-data across comparisons after checking supplied paths."""
         if self.bank is None:
             sizes=sorted(set(sizes))
             self.bank = RiskDatasetBank(sampler,seed,sizes,path_gate=self.accept)
@@ -100,6 +111,7 @@ class PathPolicy:
         return self.bank
 
     def set_bootstrap_orders(self,orders,reps,n,width):
+        """Register predefined bootstrap indices rather than generating new orders."""
         arr=np.asarray(orders)
         if not self.empirical or arr.ndim!=2 or arr.shape[0]!=reps or arr.shape[1]<width or arr.dtype.kind not in "ui" or np.any(arr<0) or np.any(arr>=n):
             raise DefinitionError("bootstrap_orders needs one accepted integer row per bootstrap replication, covering all required sizes")

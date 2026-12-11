@@ -13,6 +13,7 @@ from priorlens.core import DefinitionError
 
 @dataclass(frozen=True)
 class CentralRegion:
+    """A scalar interval or joint rectangle with its achieved posterior mass."""
     lower: np.ndarray
     upper: np.ndarray
     tail_probability: float
@@ -20,6 +21,7 @@ class CentralRegion:
     own_mass: float
 
     def mass(self, measure):
+        """Measure this fixed region under another posterior in matching coordinates."""
         if measure.values.shape[1] != len(self.lower):
             raise DefinitionError("Region and posterior target dimensions differ")
         if len(self.lower) == 1:
@@ -28,6 +30,7 @@ class CentralRegion:
         return float(measure.weights @ inside)
 
     def diagnostics(self):
+        """Report bounds, common tail probability and achieved versus nominal mass."""
         return {"algorithm": "central_equal_tail_rectangle_v1", "lower": self.lower.tolist(),
                 "upper": self.upper.tolist(), "marginal_tail_probability": self.tail_probability,
                 "nominal_mass": self.nominal_mass, "own_mass": self.own_mass,
@@ -36,7 +39,14 @@ class CentralRegion:
 
 
 def central_region(measure, alpha=.05, quantile_rule="weighted_cdf", *, cache_mass=False):
-    """Calibrate a 1D interval or joint rectangle; caching changes only cost."""
+    """Construct an equal-tail interval or calibrate a joint rectangle.
+
+    In one dimension use tail probability alpha/2. In higher dimensions
+    search for a common marginal tail probability so the rectangle
+    contains approximately 1-alpha of the *joint* posterior mass.
+    Combining marginal 95% intervals alone does not ensure 95% joint
+    coverage. Discrete weighted points can prevent an exact match.
+    """
     if not np.isfinite(alpha) or not 0 < alpha < 1:
         raise DefinitionError("alpha must lie in (0,1)")
     if quantile_rule not in {"weighted_cdf", "numpy_linear"}:

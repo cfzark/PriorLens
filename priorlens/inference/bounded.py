@@ -18,15 +18,18 @@ class BoxRate:
                 raise NumericalFailure("Bounded Gamma interval mass is unresolved; check bounds and units")
 
     def prob(self, a, x):
+        """Choose the gamma CDF or survival probability to avoid tail cancellation."""
         return np.where(self.right, special.gammaincc(a,x), special.gammainc(a,x))
 
     def cdf(self, x):
+        """Return cumulative probability conditional on the specified support."""
         x = np.clip(x, self.lo, self.hi)
         if self.empty:
             return (x**self.a-self.lo**self.a)/(self.hi**self.a-self.lo**self.a)
         return (self.prob(self.a,self.rate*x)-self.start)/self.span
 
     def ppf(self, u):
+        """Invert the bounded distribution, not the unrestricted quantile function."""
         u = np.asarray(u)
         if self.empty:
             return (self.lo**self.a+u*(self.hi**self.a-self.lo**self.a))**(1/self.a)
@@ -36,6 +39,7 @@ class BoxRate:
         return np.where(u==0,self.lo,np.where(u==1,self.hi,quant/self.rate))
 
     def moment(self, k):
+        """Compute the raw moment of order k under the normalized bounded law."""
         a, lo, hi = self.a, self.lo, self.hi
         if self.empty:
             return a/(a+k)*(hi**(a+k)-lo**(a+k))/(hi**a-lo**a)
@@ -43,9 +47,11 @@ class BoxRate:
         return np.prod(a+np.arange(k))/self.rate**k*(span/self.span)
 
     def mean(self):
+        """Return the mean after conditioning on the support interval."""
         return self.moment(1)
 
     def var(self):
+        """Return the variance about the bounded mean."""
         return self.moment(2)-self.mean()**2
 
 
@@ -61,15 +67,18 @@ def scalar_box_law(model, prior, count, total):
 
 
 class ScalarBoxPosterior(Posterior):
+    """Scalar posterior normalized on the baseline's fixed natural-scale interval."""
     def __init__(self, model, data, prior):
         super().__init__(model, data, prior, "bounded_scalar", {"converged": True})
         y = data["y"]
         self.rv = scalar_box_law(model, prior, len(y), np.sum(y))
 
     def sample(self, size, rng):
+        """Draw by inversion of the restricted CDF, without clipping."""
         return {self.model.variables[0]: self.rv.ppf(rng.random(size))}
 
     def target(self, target, size=1024, seed=123):
+        """Map bounded quantiles and the CDF into the requested scalar coordinate."""
         c, = target.coordinates
         if c.transform not in ("identity","log") or (c.transform=="log" and self.model.name!="poisson_gamma"):
             raise ValueError("Unsupported baseline truncation combination for scalar coordinate: "+c.transform)
@@ -100,6 +109,12 @@ class NIGBoxPosterior(Posterior):
                          if len(data["y"]) else None)
 
     def sample(self, size, rng):
+        """Draw the prior directly for empty data; otherwise reject outside the box.
+
+        Accept a joint draw only if every bounded coordinate is inside.
+        Exhausting the budget raises NumericalFailure rather than silently
+        substituting the unrestricted conjugate posterior.
+        """
         if self.proposal is None:
             box = self.prior["_support_box"]
             mu = rng.uniform(*box["mu"],size=size)

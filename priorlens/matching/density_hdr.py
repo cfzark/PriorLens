@@ -23,6 +23,11 @@ def _scores(log_density, points):
 
 @dataclass(frozen=True)
 class DensityHDR:
+    """A highest-density region calibrated on weighted target points.
+
+    Rank by target density, not integration weight. Use the same density
+    function and threshold to test the other posterior's points.
+    """
     log_density: Callable
     dimension: int
     log_cutoff: float
@@ -34,6 +39,7 @@ class DensityHDR:
     density_source: str
 
     def mass(self, measure):
+        """Sum the supplied posterior's weights inside this fixed region, including ties."""
         if measure.values.shape[1] != self.dimension:
             raise DefinitionError("Region and posterior target dimensions differ")
         positive = measure.weights > 0
@@ -41,6 +47,7 @@ class DensityHDR:
         return float(measure.weights[positive] @ inside)
 
     def diagnostics(self):
+        """Report achieved mass and the probability tied at the density threshold."""
         return {
             "algorithm": "pdf_ranked_hdr_v1", "dimension": self.dimension,
             "log_cutoff": self.log_cutoff, "density_source": self.density_source,

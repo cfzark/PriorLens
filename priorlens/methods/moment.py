@@ -48,12 +48,21 @@ def moment_options(style, model, target, reference, sampling, loss, varying_side
 
 
 def risk_matching(model, data, info, base, target, method, grid, provider, seed, *, raw_risks=None, bank_factory=None, reuse_baseline=False):
-    """Risk matching, optionally exporting each full pseudo-data loss bank.
+    """Match posterior risks after pooling repeated pseudo-datasets.
 
-    raw_risks is a caller-owned list, not a scientific setting. It receives
-    one independent array per estimate call (fixed first, then grid order).
-    Existing scalar-only caches are recomputed if their raw bank is unavailable.
-    No RNG calls, posterior loss, averaging or selection rules are changed.
+    For signed offset m and observed size N, compare the target at N
+    with the baseline at N+m (Reimherr), or the baseline at N with the
+    target at N-m (Wiesenfarth). Even the fixed size usually refers to
+    resampled or simulated data, not the original observations.
+
+    With nested sampling, sizes on one replication share prefixes of a
+    single sequence. Reduce each size's risks separately, then minimize
+    the absolute difference between summaries. This is not the average
+    absolute risk difference within replications.
+
+    Return a summary, one comparison per offset and an empty path list:
+    there are no pathwise winners. If supplied, raw_risks receives the
+    replication vectors for the fixed size followed by the grid sizes.
     """
     from priorlens.matching.focal import validate_focal
     focal = validate_focal(model, data, target, method)
@@ -189,11 +198,15 @@ def risk_matching(model, data, info, base, target, method, grid, provider, seed,
 
 
 def estimate(impl, data, info, baseline, target, grid, reps, seed, moment, provider, detail, gate):
-    """Compute one compact moment cell using the resolved risk law.
+    """Estimate one target's EPSS under the configured moment rule.
 
-    Reduce risks across replications before selecting the signed offset:
-    median for the compact Lupus model, mean otherwise. When requested,
-    archive fixed and candidate risks, not fictitious pathwise optima.
+    Reimherr style bootstraps rows and includes posterior variance in
+    the loss. Wiesenfarth style simulates at a plug-in value and uses
+    squared posterior-mean error. Both allow explicit overrides.
+
+    The default risk summary is the median for lupus_logistic and the
+    mean otherwise; risk_aggregation overrides it. Save risks by size,
+    not pathwise optima, because selection follows aggregation.
     """
     from priorlens.methods.registry import resolve_method
     spec = resolve_method(dict(moment, risk_reps=reps, risk_data_seed=seed))

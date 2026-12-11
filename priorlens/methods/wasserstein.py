@@ -30,7 +30,12 @@ def _output(output,detail):
 
 
 def estimate_targets(impl,data,info,baseline,targets,grid,reps,seed,provider,writers):
-    """Evaluate multiple posterior targets on the same predictive paths."""
+    """Compare targets on the same predictive paths, selecting sizes separately.
+
+    Generate predictions from full parameter draws, not from a separate
+    marginal fit per target. Return the rule label and summaries in
+    the caller's target order.
+    """
     rule = _rule(impl)
     spec=_settings(provider,rule,reps)
     outputs = matching(impl,data,info,baseline,targets[0],spec,
@@ -40,7 +45,19 @@ def estimate_targets(impl,data,info,baseline,targets,grid,reps,seed,provider,wri
 
 
 def estimate(impl,data,info,baseline,target,grid,reps,seed,provider,detail=None):
-    """Evaluate one compact-API cell, using the selected predictive law."""
+    """Match observed-data posteriors by two-arm predictive augmentation.
+
+    Draw one full parameter vector from the target posterior per path.
+    Conditional on it, generate fresh additions independently for each
+    size and arm. Unlike Lin, do not reuse shorter prefixes. Both sides
+    retain all observations.
+
+    Positive m adds to the baseline; negative m adds to the target.
+    Use scalar W2 or joint sliced W2. Choose the smallest minimizing size
+    within each arm, then prefer the positive arm on equal minima.
+    Return the rule name and mean signed selection, not the minimizer
+    of a mean distance curve.
+    """
     rule = _rule(impl)
     bank=provider.predictive_bank(data,info,grid,reps) if hasattr(provider,"predictive_bank") else None
     spec=_settings(provider,rule,reps)

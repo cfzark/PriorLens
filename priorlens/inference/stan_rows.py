@@ -55,22 +55,32 @@ class StanRows:
             self.library = str(bs.compile_model(str(self.source)))
 
     def subset(self, data, indices):
+        """Select the same indices in every row field and update the Stan data size."""
         return {**data, **{key:[data[key][i] for i in indices] for key in self.rows}, "N":len(indices)}
 
     def measure(self, data, prior, target, seed):
+        """Fit once and project the parameter points to a single target."""
         return self.measures(data,prior,[target],seed)[0]
 
     def payload(self,data,prior):
+        """Combine observations, row count and prior inputs without overwriting data."""
         if set(data) & set(prior) or "N" in prior:
             raise ValueError("Stan prior-data keys must not overwrite observed data")
         return {**data, "N":len(data["y"]), **prior}
 
     def kernel(self,data,prior,seed):
+        """Instantiate the compiled BridgeStan model for one dataset and prior."""
         payload = self.payload(data,prior)
         self._load_bridge()
         return self.bs.StanModel(self.library,payload,seed=int(seed) % (2**32-1))
 
     def fitted_points(self,data,prior,seed):
+        """Return parameter names, joint points, weights and fit diagnostics.
+
+        The backend is NUTS when configured and importance sampling otherwise.
+        The fit covers all model parameters, including nuisance coordinates.
+        Numerical diagnostics do not verify mathematical propriety.
+        """
         seed=int(seed) % (2**32-1)
         if self.nuts is not None:
             # Raw chains are temporary per candidate, not accumulated per grid.
@@ -101,6 +111,7 @@ class StanRows:
         return names,points,weights,diag
 
     def measures(self,data,prior,targets,seed):
+        """Project one joint fit onto all requested targets with shared point weights."""
         names,points,weights,_ = self.fitted_points(data,prior,seed)
         if any(c.variable not in names for target in targets for c in target.coordinates):
             raise ValueError(f"Unknown Stan target; available parameters: {names}")

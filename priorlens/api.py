@@ -4,12 +4,41 @@ from priorlens.execution.experiments import load_spec, resolved_tasks, prepare, 
 
 
 def validate(spec):
-    """Resolve an advanced manifest into task definitions without fitting posteriors."""
+    """Preview an advanced EPSS task manifest without fitting posteriors.
+
+    Parameters
+    ----------
+    spec : path-like
+        YAML file with schema_version 1, not a compact epss configuration.
+
+    Returns
+    -------
+    list
+        Resolved tasks. Validation checks the design, not posterior
+        propriety or the accuracy of future numerical fits.
+    """
     return resolved_tasks(load_spec(spec))
 
 
 def run(spec, output=None, resume=False):
-    """Run a public EPSS YAML through epss; version-1 task manifests retain their explicit contract."""
+    """Run an EPSS analysis described by a YAML file.
+
+    Parameters
+    ----------
+    spec : path-like
+        A compact configuration or a versioned task manifest.
+    output : path-like, optional
+        Override the configured output directory.
+    resume : bool, default False
+        Resume an existing versioned run. Compact analyses need a new
+        output directory and cannot be resumed.
+
+    Returns
+    -------
+    pandas.DataFrame or dict
+        Compact files return the same table as epss(config=spec).
+        Versioned manifests write task results and return a merge report.
+    """
     import yaml
     with Path(spec).open(encoding="utf-8") as stream:
         header = yaml.safe_load(stream)

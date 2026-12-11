@@ -11,6 +11,7 @@ SCHEMES = {"source_factorized", "directional_factorized", "nested_shared_source"
 
 @dataclass
 class PathBank:
+    """Two-arm candidate data with checksums for the paths and their sources."""
     candidates: list
     checksum: str
     source_checksum: str

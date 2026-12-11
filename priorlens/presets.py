@@ -43,7 +43,13 @@ def compact_target(raw, model):
 
 
 def candidate_grid(method, values, n, model, *, varying_side="baseline"):
-    """Resolve compact-entry defaults; these are not the paper replay grids."""
+    """Resolve the initial sample-size search before posterior checks.
+
+    Two-arm methods take nonnegative magnitudes. Moment and Lin use
+    signed offsets, Clarke uses positive sizes and curvature includes
+    zero. An explicit grid must be strictly increasing and contain zero
+    except for Clarke. Statistical admissibility is checked separately.
+    """
     if values is None:
         values = {"coverage": range(min(20,n)+1), "wasserstein": range(21),
                   "moment": range(-n,21) if varying_side=="baseline" else range(-20,n+1),
@@ -64,6 +70,7 @@ def candidate_grid(method, values, n, model, *, varying_side="baseline"):
 
 
 def locations(value, step=None):
+    """Expand one prior setting or an inclusive range, keeping the upper endpoint."""
     vals = value if isinstance(value, (list, tuple)) else [value]
     if len(vals) not in (1, 2) or any(isinstance(v, bool) or not isfinite(float(v)) for v in vals):
         raise ValueError("location must be a finite number or [lower, upper]")
@@ -85,6 +92,11 @@ def locations(value, step=None):
 
 
 def prior_at(template, field, value=None):
+    """Read a prior field or return a modified copy at a new setting.
+
+    Use zero-based indexing for vector entries such as loc.1. Changing
+    beta_mean holds concentration fixed; gamma_mean holds rate fixed.
+    """
     p = deepcopy(template)
     if field == "beta_mean":
         total = p["a"] + p["b"]

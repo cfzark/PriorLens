@@ -75,6 +75,12 @@ class Wasserstein:
 
 
 def density(measure, engine, normalized=False):
+    """Return a log-density evaluator in the measure's target coordinates.
+
+    An HDR can rank points using a log kernel. For KL, request normalized
+    densities: normalizing constants generally differ across candidates.
+    The KDE option estimates a density from the weighted target points.
+    """
     if engine == "exact_density":
         function = measure.logpdf if normalized else (measure.logpdf or measure.log_kernel)
         if function is None:
@@ -87,9 +93,41 @@ def density(measure, engine, normalized=False):
 
 
 def coverage_terms(cp1, cp2, nominal=.95, family="historical", gap_weight=1., cap_nominal=False):
-    """Elementwise loss; cap BOTH coverages before ALL terms when requested.
+    """Score reciprocal coverage without choosing a sample size.
 
-    Raw coverages remain available for diagnosis and absolute adequacy.
+    Parameters
+    ----------
+    cp1, cp2 : array-like
+        For regions C of common probability c, r1 = P(C(Q)) and
+        r2 = Q(C(P)). Supply compatible shapes, e.g. (paths, sizes).
+    nominal : float or array-like, default 0.95
+        Desired probability c, not the excluded probability alpha.
+    family : {"historical", "direct"}, default "historical"
+        The default loss with unit gap weight is
+        (r1 - r2)**2 + (c - min(r1, r2))**2. The direct variant replaces
+        the second term with (c - r1)**2 + (c - r2)**2.
+    gap_weight : float, default 1
+        Multiplier on the squared difference between coverages.
+    cap_nominal : bool, default False
+        Cap both probabilities at c before evaluating either term.
+
+    Returns
+    -------
+    dict
+        Elementwise loss, unweighted gap, both contributions to the loss
+        and the two probabilities used. No averaging is performed.
+
+    Notes
+    -----
+    A zero loss at the default settings means both coverages equal c.
+    The posteriors can still differ, for example beyond their intervals.
+
+    Examples
+    --------
+    >>> float(coverage_terms(0.95, 0.95)["loss"])
+    0.0
+    >>> round(float(coverage_terms(0.95, 0.85)["loss"]), 3)
+    0.02
     """
     if family not in {"historical", "direct"}:
         raise DefinitionError("Unknown CP loss family")
@@ -215,6 +253,16 @@ class Coverage:
 
 
 def kl(p, q, truncated=False, alpha=.05, density_engine="exact_density"):
+    """Compute KL(P || Q) in common target coordinates.
+
+    Use a closed form for supported like-family pairs. Otherwise integrate
+    the normalized log-density difference under P by scalar quadrature
+    or by weighting P's support points. This is not the kNN estimator.
+
+    With truncated=True, condition both distributions on the same
+    estimated (1 - alpha) high-density region of P. Both region masses
+    must be resolved; their log ratio corrects the conditional densities.
+    """
     if not truncated and p.family == q.family and p.family in {"norm", "gamma", "beta"}:
         a, b = p.parameters["rv"], q.parameters["rv"]
         if p.family == "norm":
@@ -259,11 +307,24 @@ def kl(p, q, truncated=False, alpha=.05, density_engine="exact_density"):
 
 
 def posterior_risk(p, reference, metric="posterior_mse"):
+    """Score a target measure about a reference in the same coordinates."""
     return risk_from_moments(p.mean, np.diag(p.covariance), reference, metric)
 
 
 def risk_from_moments(mean, variances, reference, metric="posterior_mse"):
-    """Euclidean risk needs marginal variances, not a joint covariance matrix."""
+    """Evaluate a squared-error risk in the target coordinate system.
+
+    For posterior mean u, marginal variances v and reference a,
+    posterior_mse is sum(v) + sum((u - a)**2). The squared_mean and
+    posterior_variance metrics keep only the corresponding component.
+    Each input must have one entry per target coordinate. Euclidean
+    squared loss uses the trace, so off-diagonal covariances drop out.
+
+    Examples
+    --------
+    >>> risk_from_moments([2.0], [0.25], [1.0])
+    1.25
+    """
     mean, variances = np.asarray(mean), np.asarray(variances)
     reference = np.asarray(reference).reshape(-1)
     if reference.shape != mean.shape or variances.shape != mean.shape:

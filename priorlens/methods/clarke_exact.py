@@ -53,7 +53,12 @@ class EmpiricalSearch:
         return np.asarray(best)[rev]
 
     def evaluate(self, priors, baseline, *, variant="full", alpha=.05, sigma=1.):
-        """Return matrices (candidate size, prior setting): min KL and best sum."""
+        """Minimize KL over attainable multiset sums for each size and prior.
+
+        The baseline posterior is the first KL argument; the target prior
+        is the second. Return minimum losses and corresponding sufficient
+        sums, both indexed by (candidate size, target prior).
+        """
         if variant not in VARIANTS or not isinstance(alpha,(float,int)) or not 0<alpha<1:
             raise ValueError("Unknown Clarke variant or invalid excluded HDR probability")
         fam = baseline["family"]
@@ -103,6 +108,11 @@ class EmpiricalSearch:
         return np.asarray(losses),np.asarray(stats)
 
     def select_curve(self, losses, sums):
+        """Choose the smallest minimizing size per prior on an increasing grid.
+
+        An all-infinite column gets status all_infinite_kl and NaN EPSS,
+        not an estimate at the largest candidate.
+        """
         ix = np.argmin(losses,axis=0)  # sorted m: smallest m on an exact tie
         col = np.arange(losses.shape[1])
         best = losses[ix,col]
@@ -112,10 +122,18 @@ class EmpiricalSearch:
                     status=np.where(ok,"ok","all_infinite_kl"))
 
     def select(self, priors, baseline, **options):
+        """Evaluate the multiset search and return one selection per target prior."""
         return self.select_curve(*self.evaluate(priors,baseline,**options))
 
 
 def empirical_kl_cell(model,data,prior,baseline,target,grid,variant,alpha=.05,*,prepared=None,budget=100000):
+    """Compare a scalar target prior with empirical baseline posteriors.
+
+    Each candidate is a positive sample size. Rows may repeat: finding
+    the best multiset with replacement is not subsampling or averaging
+    over bootstrap paths. Return the summary, candidate curve and an
+    empty list of pathwise selections.
+    """
     if (target.dimension!=1 or target.coordinates[0].variable!=model.variables[0] or
             target.coordinates[0].transform!="identity" or target.focal_unit_id):
         raise ValueError("Paper Clarke requires the natural scalar parameter, optionally linearly scaled")
@@ -176,6 +194,7 @@ def knn_cell(provider,data,prior,baseline,target,grid,seed,budget,k):
 
 
 def validate_clarke_settings(method):
+    """Check the Clarke search mode and numerical controls before fitting."""
     regions = method.get("region", "hdr")
     regions = list(regions.values()) if isinstance(regions, dict) else [regions]
     if not regions or any(r not in {"hdr", "central"} for r in regions):
