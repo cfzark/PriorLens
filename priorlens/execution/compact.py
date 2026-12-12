@@ -176,6 +176,7 @@ class _MethodRun:
             self.key,
             proposed,
             automatic=supplied is None,
+            invalid_path_policy=self.cfg.invalid_path_policy,
             model=self.impl,
             data=self.data,
             baseline=self.cfg.baseline,

@@ -1,6 +1,46 @@
 import unittest
-from priorlens import epss
+from pathlib import Path
+
+import numpy as np
+
+from priorlens import InadmissiblePosterior, epss
 from priorlens.presets import candidate_grid
+
+MIDGE = Path(__file__).resolve().parents[2] / "examples/preset/midge.json"
+
+
+class NIGCoverageCandidates(unittest.TestCase):
+    def test_midge_defaults(self):
+        for options in ({}, {"target": "sigma2"}):
+            with self.subTest(options=options):
+                result = epss(MIDGE, model="nig", **options)
+                settings = result.attrs["settings"]
+                self.assertEqual(settings["candidates"]["coverage"], [0, 1, 2, 3, 4, 5, 9])
+                self.assertEqual(settings["path_admissibility"]["coverage"]["rejected"], 0)
+                self.assertTrue(np.isfinite(result.epss).all())
+
+    def test_midge_redraw_and_explicit_grids(self):
+        result = epss(MIDGE, model="nig", invalid_path_policy="redraw_whole_path")
+        settings = result.attrs["settings"]
+        self.assertEqual(settings["candidates"]["coverage"], [*range(8), 9])
+        self.assertGreater(settings["path_admissibility"]["coverage"]["rejected"], 0)
+        for m in (6, 7):
+            with self.subTest(m=m), self.assertRaisesRegex(InadmissiblePosterior, "redraw_whole_path"):
+                epss(MIDGE, model="nig", candidates=[0, m], seed=0, reps=20)
+
+    def test_grid_depends_on_repeats_and_prior(self):
+        def grid(y, **options):
+            result = epss({"y": y}, model="nig", reps=2, **options)
+            return result.attrs["settings"]["candidates"]["coverage"]
+
+        self.assertEqual(grid([1., 2., 3., 4.]), [0, 1, 2, 4])
+        tied = [1., 2., 1., 3.]
+        self.assertEqual(grid(tied, invalid_path_policy="error"), [0, 1, 4])
+        self.assertEqual(grid(tied, baseline_truncation=False), [0, 1])
+        proper = dict(family="nig", mu0=1., tau0_sq=1., kappa=1., eta=1.)
+        self.assertEqual(grid(tied, baseline=proper), [0, 1, 2, 3, 4])
+        with self.assertRaisesRegex(InadmissiblePosterior, "two distinct"):
+            grid([1., 1., 1.])
 
 
 class PublicCandidates(unittest.TestCase):

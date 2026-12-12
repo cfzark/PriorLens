@@ -188,6 +188,8 @@ Increasing distinct integers, or a dictionary keyed by method. Include zero exce
 
 With zero retained units the posterior equals the prior. Automatic ranges exclude sizes known to be inadmissible or lacking a required moment, and exclude empty samples when the backend cannot verify them. Coverage must support the same size in both arms. Actual subset and path checks still apply. Invalid explicit grids raise an error.
 
+For NIG coverage with a Jeffreys prior, each nonempty subset needs at least two distinct values. By default the automatic grid excludes sizes that could leave only identical values. In [Midge](../examples/preset/midge.json), three observations equal 1.82, so the grid skips deletions of 6, 7 and 8 out of 9. Deleting all 9 remains valid with the default bounded baseline. With [whole-path redraw](#invalid_path_policy), the grid also allows 6 and 7 deletions and the estimate conditions on admissible paths.
+
 Inspect `result.attrs["settings"]["candidates"]` for the resolved grid. If many paths select the largest size, try a wider admissible range. See [method definitions](methods.md#methods-at-a-glance) for signs and aggregation.
 
 ### `reps`

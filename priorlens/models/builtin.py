@@ -220,13 +220,20 @@ class BuiltinModel:
         if isinstance(prior, BoxBaseline) and n == 0:
             return  # Exact normalized bounded prior, no unbounded proposal required.
         if self.name == "nig" and family != "nig":
-            if n == 0 or (family == "jeffreys" and (n < 2 or np.ptp(data["y"]) == 0)):
-                why = (
-                    "Bounded NIG backend requires an admissible unbounded proposal for a nonempty subset"
-                    if isinstance(prior, BoxBaseline)
-                    else "Improper NIG candidate posterior"
+            if n == 0:
+                raise InadmissiblePosterior("Improper NIG candidate posterior on empty data")
+            if family == "jeffreys" and (n < 2 or np.ptp(data["y"]) == 0):
+                reason = (
+                    "The NIG/Jeffreys backend needs at least two distinct values "
+                    f"but found only one among {n} retained observations. "
+                    "If the full sample has distinct values, omit candidates for automatic coverage grids."
                 )
-                raise InadmissiblePosterior(why)
+                if n >= 2:
+                    reason += (
+                        " If valid subsets of this size exist, you can instead set "
+                        "invalid_path_policy='redraw_whole_path' to condition on admissible paths."
+                    )
+                raise InadmissiblePosterior(reason)
         if self.name in {"normal_known", "poisson_gamma"} and n == 0 and family in {"flat", "jeffreys"}:
             raise InadmissiblePosterior("Improper empty-data baseline posterior")
 

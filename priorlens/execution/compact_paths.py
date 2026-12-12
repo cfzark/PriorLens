@@ -8,7 +8,9 @@ from priorlens.matching.path_policy import PathPolicy
 from priorlens.models.builtin import BuiltinModel
 
 
-def admissible_grid(key, grid, *, automatic, model, data, baseline, interests, targets, moment):
+def admissible_grid(
+    key, grid, *, automatic, model, data, baseline, interests, targets, moment, invalid_path_policy=None
+):
     """Check each target's candidate grid before sharing paths.
 
     For a joint target, every coordinate must meet the moment conditions.
@@ -21,6 +23,19 @@ def admissible_grid(key, grid, *, automatic, model, data, baseline, interests, t
     n = len(data["y"])
     varying_baseline = key == "moment" and moment["preset"] == "reimherr_project_bootstrap_v2"
     priors = [baseline, *interests] if key == "coverage" else [baseline] if varying_baseline else interests
+    if (
+        key == "coverage"
+        and automatic
+        and invalid_path_policy != "redraw_whole_path"
+        and isinstance(model, BuiltinModel)
+        and model.name == "nig"
+        and any(p["family"] == "jeffreys" for p in priors)
+    ):
+        # Without replacement, a nonempty subset can be constant exactly when
+        # its size is at most the largest multiplicity. Check full and empty
+        # samples separately so an invalid full posterior still raises.
+        _, counts = np.unique(data["y"], return_counts=True)
+        grid = grid[(grid == 0) | (grid == n) | (n - grid > counts.max(initial=0))]
     grids = [
         _target_grid(key, grid, automatic, model, data, n, varying_baseline, priors, target, moment)
         for target in targets
