@@ -42,7 +42,7 @@ def main():
         return kernel_cli()
     p = argparse.ArgumentParser(
         description="Estimate the effective prior sample size for your data.",
-        epilog="Start with: priorlens epss --help. Advanced research commands are documented in docs/architecture.md.",
+        epilog="Start with priorlens epss --help. See docs/architecture.md for task manifests and worker commands.",
     )
     sub = p.add_subparsers(dest="command", required=True, metavar="COMMAND")
     easy = sub.add_parser("epss", help="Compare priors on one observed dataset")
@@ -104,13 +104,13 @@ def main():
         "--lupus-count-cache",
         action="store_true",
         default=None,
-        help="Pair IS18 scrambles by observed counts and reuse identical fits",
+        help="Reuse Lupus importance sampling fits for identical predictor and response counts",
     )
     easy.add_argument(
         "--school-batch",
         action="store_true",
         default=None,
-        help="Batch deterministic Section 5.3 school posterior fits",
+        help="Batch posterior fits for observed subsets of the Eight Schools data",
     )
     easy.add_argument(
         "--workers", type=int, help="Maximum local processes across methods and prior settings (default 1)"

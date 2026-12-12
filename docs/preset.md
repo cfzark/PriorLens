@@ -55,7 +55,7 @@ Use `coverage` (default), `wasserstein`, `moment`, `curvature`, `clarke`, or `li
 
 ### `target`
 
-A string selects a marginal (`"mu"`). A list selects one joint posterior (`["mu", "sigma2"]`). A dictionary such as `{"id": "log_sd", "coordinates": [{"variable": "sigma2", "transform": "log", "reference": 1, "scale": 2}]}` names a transformed target. Transforms are `identity`, `log`, `square`, and `logit`. `scale` divides the transformed coordinate, and `reference` is the reference inside the log. Joint distances and risk depend on these scales. Focal school targets use the advanced runner.
+A string selects a marginal (`"mu"`). A list selects one joint posterior (`["mu", "sigma2"]`). A dictionary such as `{"id": "log_sd", "coordinates": [{"variable": "sigma2", "transform": "log", "reference": 1, "scale": 2}]}` names a transformed target. Transforms are `identity`, `log`, `square`, and `logit`. `scale` divides the transformed coordinate, and `reference` is the reference inside the log. Joint distances and risk depend on these scales. For the marginal effect of a specific school, such as `theta[1]`, use the [school-specific manifest](architecture.md#school-specific-effects).
 
 ### `targets`
 
@@ -255,6 +255,6 @@ Lupus-only boolean, off by default. Reuses bounded-cache IS18 fits for identical
 
 ### `school_batch`
 
-Boolean, off by default. Enables deterministic grouped Eight Schools fits on the 801-node grid for the supported observed-subsample design.
+Off by default. Set `school_batch=True` to fit multiple Eight Schools subsets together on an 801-node grid. See the [log heterogeneity example](../examples/easy/realdata/schools_coverage.yaml). The independent-scale prior pair does not support batching.
 
 </details>

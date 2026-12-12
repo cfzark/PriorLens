@@ -1,4 +1,4 @@
-"""Run one small public epss tutorial. No historical presets or production jobs."""
+"""Run an observed-data EPSS example and save the results for plotting."""
 from pathlib import Path
 import argparse
 from priorlens import epss

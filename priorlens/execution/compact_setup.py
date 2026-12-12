@@ -241,7 +241,8 @@ def kl_controls(
     if "clarke" in methods:
         if clarke_estimator != "knn" and model not in {"normal_known", "poisson_gamma"}:
             raise ValueError(
-                "Public paper Clarke supports normal_known and poisson_gamma; see legacy presets for other models"
+                "Analytic Clarke matching supports normal_known and poisson_gamma. "
+                "For continuous targets with posterior samples, see clarke_estimator='knn' in docs/preset.md."
             )
         clarke_variant = "full" if clarke_variant is None else clarke_variant
         if clarke_estimator == "knn" and (clarke_variant != "full" or clarke_alpha is not None):
@@ -295,8 +296,15 @@ def target_grid(model, target, targets, interest, field, location, step, locatio
     group = [compact_target(t, model) for t in (targets or [target])]
     if len({t.id for t in group}) != len(group):
         raise ValueError("Grouped targets must have distinct IDs")
-    if any(t.focal_unit_id for t in group):
-        raise ValueError("Use the legacy focal-school workflow for focal targets")
+    if any(t.focal_unit_id for t in group) or (
+        model == "eight_schools"
+        and any(c.variable.startswith("theta[") for t in group for c in t.coordinates)
+    ):
+        raise ValueError(
+            "School-specific effects require a task manifest with a fixed observed school. "
+            "Use priorlens.run with examples/advanced/focal_school.yaml. "
+            "See docs/architecture.md#school-specific-effects."
+        )
     # A flat target has no location. It can still be compared as one pair.
     fixed = model in MODELS and interest.get("family") in {"flat", "jeffreys"}
     if isinstance(location, (tuple, list)) and len(location) > 2 and location_grid is None:

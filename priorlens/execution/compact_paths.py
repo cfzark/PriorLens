@@ -117,10 +117,11 @@ def prepare_paths(
     """
     orders = gate = None
     if key in {"coverage", "moment"}:
-        legacy = key == "moment" and moment.get("risk_invalid_policy") == "redraw_baseline_proper"
+        redraw_baseline = key == "moment" and moment.get("risk_invalid_policy") == "redraw_baseline_proper"
         policy = invalid_path_policy or (
             "redraw_whole_path"
-            if legacy or (key == "moment" and model == "gaussian_scale" and moment["sampling"] == "bootstrap")
+            if redraw_baseline
+            or (key == "moment" and model == "gaussian_scale" and moment["sampling"] == "bootstrap")
             else "error"
         )
         if key == "coverage":
@@ -135,8 +136,8 @@ def prepare_paths(
             req = {(n + int(m) if rh else n - int(m)): ([baseline] if rh else interests) for m in grid}
             req[n] = [*req[n], *(interests if rh else [baseline])]
             empirical = moment["sampling"] == "bootstrap"
-            # Keep the historical NIG RNG stream for its conditional
-            # bootstrap. An explicit unconditional policy overrides it.
+            # Preserve the conditional NIG bootstrap stream unless the caller
+            # explicitly requests the unconditional path law.
             if policy == "error":
                 moment.pop("risk_invalid_policy", None)
         audit_row = audit["path_admissibility"][key] = {}

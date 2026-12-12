@@ -60,12 +60,12 @@ def digest(x):
 
 
 def sampling_data(data):
-    """Identity validation metadata must not perturb historical random streams."""
+    """Exclude identity metadata from the data used to derive random streams."""
     return {k: v for k, v in data.items() if k != "original_unit_ids"}
 
 
 SEED_SCHEMES = {"sha256_32_v1": 8, "sha256_64_v2": 16}
-_seed_scheme = ContextVar("prioreffect_seed_scheme", default="sha256_32_v1")
+_seed_scheme = ContextVar("priorlens_seed_scheme", default="sha256_32_v1")
 
 
 @contextmanager
@@ -82,8 +82,8 @@ def seed_scope(scheme):
 
 def seed_for(seed, *keys, scheme=None):
     """Derive a deterministic integer seed from a master seed and ordered keys."""
-    # Direct legacy APIs retain their RNG streams. New planned experiments
-    # explicitly select v2 and propagate the scope to every derived fit seed.
+    # Direct low-level calls default to 32 bits. The public analysis and task
+    # runners set the scope for all derived seeds, using 64 bits by default.
     scheme = scheme or _seed_scheme.get()
     if scheme not in SEED_SCHEMES:
         raise DefinitionError(f"Unknown seed_scheme {scheme}")

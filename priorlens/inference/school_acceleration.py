@@ -1,8 +1,6 @@
-"""Opt-in Eight Schools batching, preserving the scalar V2 stopping rule.
+"""Batch Eight Schools quadrature while preserving the scalar stopping rule.
 
-Ported design: scripts/run_eight_schools_simulation.py batch quadrature.
-Unlike an all-rows stopping test, each row stops on exactly its scalar grid.
-No legacy runner is imported and no RNG is consumed by this module.
+Each row stops on its own grid. Batching consumes no random draws.
 """
 
 import numpy as np

@@ -305,7 +305,7 @@ def stan_posterior(model, data, prior, settings, seed):
     build = cache / "models" / digest([code_hash, cmdstanpy.cmdstan_path(), cmdstanpy.__version__])[:20]
     build.mkdir(parents=True, exist_ok=True)
     target_source = build / source.name
-    # Lock compilation for shared Slurm filesystems.
+    # Serialize compilation when multiple workers share the model cache.
     import fcntl
 
     with (build / "compile.lock").open("w") as lock:

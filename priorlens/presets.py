@@ -1,4 +1,4 @@
-"""Small public vocabulary. Versioned research presets are not user options."""
+"""Method names and model defaults for the compact EPSS interface."""
 
 from copy import deepcopy
 from decimal import Decimal
@@ -47,7 +47,7 @@ MODELS = {
 
 
 def compact_target(raw, model):
-    """Resolve a public coordinate name or explicit target, including paper log scales."""
+    """Resolve a public coordinate name or explicit target, including log(tau/10) and log(sigma/10)."""
     if isinstance(raw, dict):
         return TargetSpec.parse(raw)
     names = [raw] if isinstance(raw, str) else list(raw)

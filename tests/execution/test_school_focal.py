@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import numpy as np
 
+from priorlens import epss, validate
 from priorlens.core import Coordinate, TargetSpec, DefinitionError, NumericalFailure
 from priorlens.models.builtin import BuiltinModel
 from tests.observed_examples import SCHOOLS_Y, SCHOOLS_S
@@ -33,6 +34,27 @@ def focal(j=1):
 
 
 class SchoolFocalFast(unittest.TestCase):
+    def test_public_focal_example_and_compact_guidance(self):
+        path = ROOT / "examples/advanced/focal_school.yaml"
+        task, = validate(path)
+        for target in ("theta[1]", task["target"]):
+            with self.subTest(target=target), self.assertRaisesRegex(ValueError, path.name):
+                epss(task["data"], model="eight_schools", target=target)
+
+        result, rows, selected, _ = run_method(
+            self.model, task["data"], task["prior"], task["baseline"], TargetSpec.parse(task["target"]),
+            task["method"], task["candidates"]["values"], task["inference"], task["seed"],
+            seed_scheme=task["seed_scheme"],
+        )
+        design = result["focal_design"]
+        self.assertEqual(design["focal_unit_id"], "school_1")
+        self.assertEqual((design["anchor_y"], design["anchor_s"]), (28, 15))
+        self.assertEqual(design["unit"], "auxiliary_school")
+        self.assertEqual(design["observed_auxiliary_count"], 7)
+        self.assertEqual({row["m"] for row in rows}, set(range(8)))
+        self.assertEqual(len(selected), task["method"]["paths"])
+        self.assertAlmostEqual(result["epss"], np.mean([row["signed_m"] for row in selected]))
+
     def setUp(self):
         self.model = BuiltinModel("eight_schools")
         self.data = self.model.validate_data({"y": SCHOOLS_Y, "s": SCHOOLS_S})

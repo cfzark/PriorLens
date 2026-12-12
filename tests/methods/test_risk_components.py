@@ -49,7 +49,37 @@ class RiskComponents(unittest.TestCase):
         r, w = self.method(), self.method("wiesenfarth")
         self.assertEqual((r["sampling"], r["risk"]), ("bootstrap", "posterior_mse"))
         self.assertEqual((w["sampling"], w["risk"]), ("likelihood", "squared_mean"))
-        self.assertEqual(r["reference_rule"], "baseline_posterior_mean")
+        for method in (r, w):
+            self.assertEqual(method["reference_rule"], "baseline_posterior_mean")
+            self.assertEqual(method["risk_moments"], "marginal")
+
+    def test_risk_aliases_preserve_references_and_candidate_losses(self):
+        for family in ("reimherr", "wiesenfarth"):
+            current = self.method(family, reference_rule="plugin_estimate", risk_moments="joint_measure")
+            old = dict(current, reference_rule="legacy_plugin", risk_moments="legacy_joint")
+            self.assertEqual(resolve_method(old), current)
+
+            def evaluate(settings):
+                return risk_matching(
+                    self.model, self.data, self.info, self.base, self.target, settings,
+                    [-1, 0, 1], PosteriorProvider(self.model), 42,
+                )
+
+            with self.subTest(family=family):
+                result, rows, _ = evaluate(current)
+                previous, old_rows, _ = evaluate(old)
+                self.assertEqual(rows, old_rows)
+                self.assertEqual(result, previous)
+                components = result["risk_components"]
+                self.assertEqual(components["reference_rule"], "plugin_estimate")
+                self.assertEqual(components["risk_moments"], "joint_measure")
+                self.assertEqual(components["target_reference"], [.5])
+
+    def test_bad_risk_options_suggest_current_names(self):
+        with self.assertRaisesRegex(DefinitionError, "plugin_estimate"):
+            self.method(reference_rule="invalid")
+        with self.assertRaisesRegex(DefinitionError, "joint_measure"):
+            self.method(risk_moments="invalid")
 
     def test_four_combinations_keep_matching_direction(self):
         for family in ("reimherr", "wiesenfarth"):

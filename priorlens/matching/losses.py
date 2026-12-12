@@ -125,7 +125,7 @@ def coverage_terms(cp1, cp2, nominal=0.95, family="historical", gap_weight=1.0, 
     nominal : float or array-like, default 0.95
         Desired probability c, not the excluded probability alpha.
     family : {"historical", "direct"}, default "historical"
-        The default loss with unit gap weight is
+        The H1 loss (family="historical") with unit gap weight is
         (r1 - r2)**2 + (c - min(r1, r2))**2. The direct variant replaces
         the second term with (c - r1)**2 + (c - r2)**2.
     gap_weight : float, default 1
@@ -271,7 +271,7 @@ class Coverage:
                 cp1.append(p.interval_mass(qa, qb))
                 cp2.append(q.interval_mass(pa, pb))
             else:
-                # Historical KDE interpolates density, while exact HDR uses log
+                # KDE interpolates density, while exact HDR uses log
                 # density; interpolation and nonlinear transforms do not commute.
                 (rankp, cutp), (rankq, cutq) = pp[i], qq[i]
                 cp1.append(float(p.weights @ (rankq(p.values) >= cutq)))

@@ -55,7 +55,7 @@ class EmpiricalSearch:
                 if k in self.grid:
                     self.banks[k] = sums
         else:
-            raise ValueError("Paper Clarke modes require normal_known or poisson_gamma")
+            raise ValueError("Analytic Clarke matching requires normal_known or poisson_gamma")
 
     def _nearest(self, m, desired):
         a, b = self.banks[m // 2], self.banks[m - m // 2]
@@ -183,7 +183,9 @@ def empirical_kl_cell(
         or target.coordinates[0].transform != "identity"
         or target.focal_unit_id
     ):
-        raise ValueError("Paper Clarke requires the natural scalar parameter, optionally linearly scaled")
+        raise ValueError(
+            "Analytic Clarke matching requires the natural scalar parameter, optionally linearly scaled"
+        )
     search = prepared or EmpiricalSearch(data["y"], grid, model.name, budget=budget)
     loss, sums = search.evaluate(
         [prior], baseline, variant=variant, alpha=alpha, sigma=model.options.get("sigma", 1.0)

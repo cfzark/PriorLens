@@ -9,8 +9,8 @@ from priorlens.core import DefinitionError, InadmissiblePosterior
 def posterior_parameters(model, prior, n, total, *, failures_first=False):
     """Return (mean, variance), (shape, rate), or (success shape, failure shape).
 
-    n and total may broadcast across paths and candidates. Lin historically
-    accumulates binomial failures before adding the prior; keep its rounding.
+    n and total may broadcast across paths and candidates. Lin accumulates
+    binomial failures before adding the prior to preserve rounding.
     Bounded priors must use the separate bounded-posterior provider.
     """
     family = prior["family"]

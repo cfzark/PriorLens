@@ -14,6 +14,7 @@ from priorlens.matching.risk_components import (
     RiskDatasetBank,
     RiskSampler,
     resolve_reference,
+    risk_moments_for,
     sampling_for,
     validate_risk_moments,
 )
@@ -124,7 +125,7 @@ def risk_matching(
         if coupling in {"nested", "shared_by_size"}
         else None
     )
-    moment_mode = method.get("risk_moments", "legacy_joint")
+    moment_mode = risk_moments_for(method)
     metric = method.get("risk", "posterior_mse")
     order = 1 if metric == "squared_mean" else 2
     moment_engines = set()
@@ -167,7 +168,7 @@ def risk_matching(
                 if raw_risks is not None:
                     raw_risks.append(raw.copy())
                 return average
-        # Sampling remains sequential in the old RNG order. Posterior engines
+        # Sampling preserves the order of draws within each path. Posterior engines
         # consume separate seeds, so collecting a batch does not change paths.
         datasets = [bank.draw(count, b) if bank is not None else sampler.draw(count, rng) for b in range(B)]
         fit_seed = method.get("risk_data_seed", seed) if bank is not None else seed

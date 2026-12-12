@@ -1,4 +1,4 @@
-"""Posterior laws for the built-in bounded baseline, never used by paper replay."""
+"""Posterior laws for built-in models with bounded baseline support."""
 
 import numpy as np
 from scipy import special, stats

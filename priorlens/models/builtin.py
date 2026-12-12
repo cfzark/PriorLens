@@ -1,4 +1,4 @@
-"""Built-in model contracts and conjugate posteriors (no v1 imports)."""
+"""Built-in model contracts and conjugate posteriors."""
 
 from __future__ import annotations
 
@@ -476,7 +476,7 @@ class ConjugatePosterior(Posterior):
                 raise InadmissiblePosterior("Improper empty-data NIG baseline")
             ybar = total / n if n else 0.0
             sse = max(float(np.sum(y**2)) - total**2 / n, 0.0) if n else 0.0
-            # Preserve ordinary legacy arithmetic; repair catastrophic cancellation
+            # Recompute the centered sum of squares only after catastrophic cancellation
             # rather than misclassifying a proper, nonconstant sample as improper.
             if n and sse == 0 and np.ptp(y) > 0:
                 sse = float(np.sum((y - ybar) ** 2))

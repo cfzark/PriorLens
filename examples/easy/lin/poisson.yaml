@@ -1,13 +1,12 @@
-# First observed dataset and first prior pair in the archived Poisson panel.
-# The statistical specification matches the panel; NumPy uses a different RNG.
+# Lin matching for a Poisson rate with a Gamma target prior and a Jeffreys baseline.
 data: counts.json
 model: poisson_gamma
 method: lin
-baseline_truncation: false  # Original unbounded paper comparison.
+baseline_truncation: false  # Use the unbounded Jeffreys prior on the rate.
 interest: {family: gamma, shape: 0.5, rate: 0.1}
 baseline: {family: jeffreys}
 reps: 1000
-# Keep the illustrated panel's original grid rather than inheriting the public default.
+# Use signed offsets strictly between -N and N for the 20 observed counts.
 candidates: [-19, -18, -17, -16, -15, -14, -13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
 seed: 87112026
 lin_aggregation: select_then_average

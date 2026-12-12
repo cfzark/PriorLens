@@ -91,7 +91,7 @@ def signed_minimum(grid, gaps, axis=-1):
 
 
 def risk_index(grid, gaps, family="reimherr", axis=-1):
-    """Index of the reported value when it exists on the grid (legacy API)."""
+    """Index of the reported value when it exists on the grid."""
     if family not in {"reimherr", "wiesenfarth"}:
         raise ValueError("Unknown risk family")
     m = np.asarray(grid)

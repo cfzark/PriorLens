@@ -1,8 +1,7 @@
 # Architecture and extension
 
 All installed code belongs to one Python package, [priorlens](../priorlens/).
-Users call `from priorlens import epss` or `priorlens epss`; neither requires a
-research checkout. The advanced public entry points (`run`, `validate`,
+Use `from priorlens import epss` in Python or `priorlens epss` in a terminal. The advanced public entry points (`run`, `validate`,
 `posterior`) also remain available from `priorlens`.
 
 | Where to look inside `priorlens/` | What it owns |
@@ -26,7 +25,7 @@ research checkout. The advanced public entry points (`run`, `validate`,
 
 | Change | Owner |
 |---|---|
-| Unbounded scalar conjugate posterior updates | [Scalar conjugacy](../priorlens/models/scalar_conjugacy.py), shared by fitted models, analytic CP and Lin. Preserve historical rounding where it affects replay. Bounded laws use a separate inference route. |
+| Unbounded scalar conjugate posterior updates | [Scalar conjugacy](../priorlens/models/scalar_conjugacy.py), shared by fitted models, analytic CP and Lin. Keep the order of floating-point operations stable for reproducible comparisons. Bounded laws use a separate inference route. |
 | CP matching | [Compact deletion](../priorlens/methods/coverage.py) owns signs and paired subsets. Region estimators supply reciprocal probabilities; [`coverage_terms`](../priorlens/matching/losses.py) turns them into a loss. |
 | Jones augmentation or Wasserstein geometry | [Jones entry](../priorlens/methods/wasserstein.py), [two-arm evaluation](../priorlens/matching/bidirectional.py), [distances](../priorlens/matching/losses.py) |
 | Moment risk and reduction | [Moment method](../priorlens/methods/moment.py) and [risk components](../priorlens/matching/risk_components.py). Both entries use `risk_aggregation`: median for the logistic preset, mean otherwise. Set it explicitly to override. |
@@ -58,11 +57,11 @@ or `python -m unittest tests.methods.test_wasserstein`. Run
 
 ## Advanced entry points
 
-For ordinary analyses set only `seed`. Two compatibility options remain readable in saved configurations:
+For ordinary analyses, set only `seed`. The following settings control how PriorLens derives the random streams used by each method.
 
 ### `seed_scheme`
 
-Stream derivation: `sha256_64_v2` by default; `sha256_32_v1` replays older streams.
+The default `sha256_64_v2` derives 64-bit seeds. Use `sha256_32_v1` only to reproduce a run that used 32-bit streams.
 
 ### `method_seeds`
 
@@ -70,13 +69,32 @@ Optional per-method unsigned 64-bit seeds for replaying a saved analysis. Unlist
 
 ## Running a configuration
 
-For a new analysis, write one YAML using the [public options](preset.md). Python `epss(config=...)`, `run(path, output)`, and the CLI `run --spec` all evaluate that file through the same request and numerical defaults. Only a YAML with an explicit `schema_version: 1` uses the older task interface, which supports resumption and has its own declared configuration contract. For explicit task manifests, use `priorlens run --spec` and start from the [risk components example](../examples/advanced/risk_components.yaml). Its YAML defines a model, data, prior pair, targets, candidate semantics, method presets and backend. Keep a stable installation for a run. To fit Stan posteriors without EPSS, use the separate [posterior-only YAML](../examples/lupus_stan/posterior.yaml):
+For a compact YAML file, use [the public options](preset.md) with `epss(config=...)`, `run(path, output)` or `priorlens run --spec`. These interfaces share the same numerical defaults.
+
+Task manifests declare `schema_version: 1`. They support named targets, per-method candidate grids and resuming incomplete runs. See the [risk components example](../examples/advanced/risk_components.yaml) and the [school-specific example](#school-specific-effects). Run manifests with `priorlens.run` or `priorlens run --spec` on Linux, macOS or [WSL](installation.md#windows-limitations).
+
+To fit Stan posteriors without EPSS, use the separate [posterior-only YAML](../examples/lupus_stan/posterior.yaml):
 
 ```bash
 priorlens posterior --spec examples/lupus_stan/posterior.yaml --output results/lupus_posterior
 ```
 
 Use `--backend importance` for the BridgeStan route. Use a fresh output directory and check diagnostics before interpreting either fit. For EPSS output, keep the resolved settings and compare numerical diagnostics, losses and selected candidates at the same seeds when changing budgets.
+
+## School-specific effects
+
+The [Eight Schools manifest](../examples/advanced/focal_school.yaml) compares the **marginal effect of school 1**, `theta[1]`, on its original scale. Both priors use an independent Normal(0, 25^2) prior on the population mean. The half-t prior on the population SD has four degrees of freedom and scale 6 under the target prior or 25 under the baseline.
+
+Run these commands from the repository root with a fresh output directory.
+
+```bash
+priorlens validate --spec examples/advanced/focal_school.yaml
+priorlens run --spec examples/advanced/focal_school.yaml --output results/advanced/focal_school
+```
+
+Read `epss` in `results/advanced/focal_school/selected.csv` in units of **other schools**. School 1 always appears once with its observed estimate 28 and standard error 15. To study another school, change `theta[1]` and `focal_unit_id: school_1` together to match the same original row, and update the target ID.
+
+Each of 16 demonstration paths orders the other seven schools without replacement. Both arms use the same nested subsets, deleting 0 through 7 other schools. For each path, [CP](methods.md#coverage) minimizes the H1 loss using reciprocal coverage of 95% equal-tail intervals. Exact ties favor fewer deletions, then opposite signs cancel. The reported EPSS averages the signed selections. A positive sign indicates deletion under the target prior. Increase `paths` and vary `seed` to assess Monte Carlo stability.
 
 <details>
 <summary>Batch execution and manifest method options</summary>
@@ -145,7 +163,7 @@ These keys belong in entries under `methods` in the advanced manifest. See the [
 | `alphas` | Tail-probability vector, usually [.05] |
 | `alpha_weights` | Nonnegative level weights, normalized in the objective |
 | `quantile_rule` | weighted_cdf / numpy_linear (uniform weights) |
-| `loss_family` | Fixed to historical (H1) for CP |
+| `loss_family` | `historical` selects the fixed H1 reciprocal coverage loss for CP |
 | `gap_weight` | Fixed to 1 for CP |
 | `cap_nominal` | Fixed to false for CP; use uncapped coverages |
 | `cache_regions` | Reuse prepared regions |
@@ -153,43 +171,45 @@ These keys belong in entries under `methods` in the advanced manifest. See the [
 | `delta_artifact` | Setting-matched no-conflict calibration file |
 | `secondary` | gap / min_m among adequate candidates |
 
-H1 uses historical, gap_weight=1, cap_nominal=false.
+H1 uses `gap_weight=1` and `cap_nominal=false`.
 See [CP](methods.md#coverage) for formulas and region definitions.
 
 #### Lin
 
-`lin_aggregation`: `select_then_average` (paper default) or
+`lin_aggregation`: `select_then_average` (default) or
 `average_then_select` for `lin_kl_predictive`. Its numeric budget is `paths`;
 the signed grid must lie strictly between −N and N.
 
 Candidate meaning: informative_fresh_size_reduction. See [Lin](methods.md#lin).
 
-#### R/W components
+#### Moment matching (Reimherr and Wiesenfarth)
 
 | Keys | Values / meaning |
 |---|---|
 | `risk` | posterior_mse / squared_mean / posterior_variance |
 | `risk_reps` | Risk pseudo-datasets per size |
 | `sampling` | bootstrap / likelihood |
-| `reference_rule` | baseline_posterior_mean / legacy_plugin |
+| `reference_rule` | `baseline_posterior_mean` (default) averages the target under the baseline posterior. `plugin_estimate` evaluates the target at a parameter estimate. |
 | `theta_star` | Natural-parameter plug-in vector |
 | `target_reference` | Reference vector in target coordinates |
-| `risk_moments` | marginal / legacy_joint |
-| `risk_coupling` | nested (default): prefixes; shared_by_size / independent: historical non-nested streams |
+| `risk_moments` | `marginal` (default) uses coordinate-wise moments. `joint_measure` computes the risk from the posterior measure of the full target. |
+| `risk_coupling` | `nested` (default) reuses prefixes. `shared_by_size` and `independent` use separate draws for each size. |
 | `risk_data_seed` | Unsigned 64-bit seed for shared pseudo-data |
 | `risk_invalid_policy` | error / redraw_baseline_proper (NIG bootstrap) |
 | `risk_max_redraws` | Redraw cap (default `1000`) |
 
-risk-summary reduces the same raw bank by mean and median before matching.
+With `plugin_estimate`, specify `theta_star` when a multivariate model needs a plug-in estimate. An explicit `target_reference` overrides the reference in target coordinates. The previous names `legacy_plugin` and `legacy_joint` are accepted as aliases for `plugin_estimate` and `joint_measure`, respectively.
+
+`risk-summary` reduces the same raw bank by mean and median before matching.
 
 #### Clarke
 
 | Keys | Values / meaning |
 |---|---|
 | `truncated` | Full KL / common-region truncated KL |
-| `clarke_variant` | Paper-specific `clarke_empirical_exact` preset: full, baseline_only, or each_own; independent of legacy common-region presets |
+| `clarke_variant` | The `clarke_empirical_exact` preset accepts `full`, `baseline_only` or `each_own`. Common-region presets use `region` instead. |
 | `region` | hdr / central, optionally by target |
-| `alpha` | Region tail probability (default `0.05`). Lin also uses this option. |
+| `alpha` | Region tail probability (default `0.05`). |
 | `density_engine` | exact_density / kde |
 | `max_candidates` | Exhaustive-enumeration bound |
 | `central_tkl_orders` | Increasing integration orders |

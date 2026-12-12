@@ -19,8 +19,8 @@ MODELS = ("normal_known", "poisson_gamma", "beta_binomial")
 def signed_grid(n, values, *, legacy=False):
     """Validate increasing offsets m for fresh sample sizes N-m.
 
-    The current grid can include m=N (the target prior alone). The
-    legacy range requires strict bounds at both -N and N.
+    The compact grid can include m=N (the target prior alone).
+    Task manifests require strict bounds at both -N and N.
     """
     m = np.asarray(values)
     if (

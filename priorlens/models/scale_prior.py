@@ -1,4 +1,4 @@
-"""Independent Gaussian mean and scale priors for the Section 5.1 log-scale target."""
+"""Independent mean and scale priors for Gaussian and Eight Schools log-scale targets."""
 
 import numpy as np
 from scipy import special, stats

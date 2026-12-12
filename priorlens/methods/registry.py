@@ -12,7 +12,7 @@ from priorlens.core import (
 )
 from priorlens.inference.provider import PosteriorProvider
 from priorlens.matching.bidirectional import matching
-from priorlens.matching.risk_components import validate_risk_settings
+from priorlens.matching.risk_components import reference_rule_for, risk_moments_for, validate_risk_settings
 from priorlens.methods import wasserstein
 from priorlens.methods.clarke import clarke, validate_clarke_settings
 from priorlens.methods.curvature import run_manifest as morita
@@ -134,7 +134,7 @@ def resolve_method(spec):
             or resolved["clarke_variant"] not in VARIANTS
         ):
             raise DefinitionError(
-                "Paper Clarke accepts full, baseline_only or each_own, not a common-region override"
+                "clarke_empirical_exact accepts full, baseline_only or each_own without a region override"
             )
     elif "clarke_variant" in spec:
         raise DefinitionError("clarke_variant requires the clarke_empirical_exact preset")
@@ -206,6 +206,8 @@ def resolve_method(spec):
     ):
         raise DefinitionError("risk_aggregation selects mean or median for moment matching only")
     if resolved["name"] in {"reimherr", "wiesenfarth"}:
+        resolved["reference_rule"] = reference_rule_for(resolved)
+        resolved["risk_moments"] = risk_moments_for(resolved)
         validate_risk_settings(resolved)
     elif {
         "sampling",

@@ -1,8 +1,8 @@
 """Risk reference and pseudo-data components, independent of matching direction.
 
-These are project risk estimators, not claims of source-identical reproductions.
-Unresolved low-level calls retain the old ``legacy_plugin`` reference rule;
-public presets explicitly select ``baseline_posterior_mean``.
+The public presets use the baseline posterior mean and marginal moments.
+Low-level calls without a preset use a plug-in reference and the joint
+posterior measure. Both routes accept the previous option names.
 """
 
 from dataclasses import dataclass, field
@@ -23,8 +23,20 @@ from priorlens.core import (
 from priorlens.matching.moments import check_target_moments, marginal_summary
 
 SAMPLING = {"bootstrap", "likelihood"}
-REFERENCE_RULES = {"baseline_posterior_mean", "legacy_plugin"}
+REFERENCE_RULES = {"baseline_posterior_mean", "plugin_estimate"}
 RISK_METRICS = {"posterior_mse", "squared_mean", "posterior_variance"}
+
+
+def reference_rule_for(method):
+    """Read both spellings without changing the caller's configuration."""
+    rule = method.get("reference_rule", "plugin_estimate")
+    return "plugin_estimate" if rule == "legacy_plugin" else rule
+
+
+def risk_moments_for(method):
+    """Resolve the moment calculation used for both reference and candidate risks."""
+    mode = method.get("risk_moments", "joint_measure")
+    return "joint_measure" if mode == "legacy_joint" else mode
 
 
 def sampling_for(method):
@@ -44,16 +56,16 @@ def validate_risk_settings(method, model=None, target=None):
         raise DefinitionError("risk_max_redraws must be a positive integer")
     if method.get("risk_coupling", "independent") not in {"independent", "shared_by_size", "nested"}:
         raise DefinitionError("risk_coupling must be nested, shared_by_size, or independent")
-    if method.get("risk_moments", "legacy_joint") not in {"marginal", "legacy_joint"}:
-        raise DefinitionError("risk_moments must be marginal or legacy_joint")
+    if risk_moments_for(method) not in {"marginal", "joint_measure"}:
+        raise DefinitionError("risk_moments must be marginal or joint_measure")
     if "risk_data_seed" in method and (
         type(method["risk_data_seed"]) is not int or not 0 <= method["risk_data_seed"] < 2**64
     ):
         raise DefinitionError("risk_data_seed must be an unsigned 64-bit integer")
     if sampling_for(method) not in SAMPLING:
         raise DefinitionError("Risk sampling must be bootstrap or likelihood (not posterior predictive)")
-    if method.get("reference_rule", "legacy_plugin") not in REFERENCE_RULES:
-        raise DefinitionError("Unknown risk reference_rule")
+    if reference_rule_for(method) not in REFERENCE_RULES:
+        raise DefinitionError("reference_rule must be baseline_posterior_mean or plugin_estimate")
     if method.get("risk", "posterior_mse") not in RISK_METRICS:
         raise DefinitionError("Unknown risk metric")
     for key, dimension in (
@@ -74,12 +86,12 @@ def validate_risk_settings(method, model=None, target=None):
             validate_theta(model, method["theta_star"])
         needs_theta = sampling_for(method) == "likelihood" or "target_reference" not in method
         if (
-            method.get("reference_rule", "legacy_plugin") == "legacy_plugin"
+            reference_rule_for(method) == "plugin_estimate"
             and needs_theta
             and model.dimension > 1
             and "theta_star" not in method
         ):
-            raise DefinitionError("legacy_plugin requires explicit theta_star for multivariate models")
+            raise DefinitionError("plugin_estimate requires explicit theta_star for multivariate models")
     if target is not None and target.focal_unit_id:
         from priorlens.matching.focal import PROTOCOL
 
@@ -109,12 +121,12 @@ def validate_theta(model, theta):
 def resolve_reference(model, data, base, target, method, provider, seed):
     """Resolve E_b[T(theta)|y] separately from the likelihood plug-in parameter.
 
-    Means are obtained from scalar marginal targets, preserving analytic/grid
-    moments when available instead of introducing joint resampling error.
-    No posterior-predictive draw is used here.
+    The default presets use scalar marginal moments. A plug-in reference
+    transforms the parameter estimate into target coordinates. An explicit
+    reference takes precedence over either choice.
     """
     validate_risk_settings(method, model, target)
-    rule = method.get("reference_rule", "legacy_plugin")
+    rule = reference_rule_for(method)
     draws = method.get("posterior_draws", 1024)
     posterior = None
     reference_seed = (
@@ -138,7 +150,7 @@ def resolve_reference(model, data, base, target, method, provider, seed):
                 target.focal_unit_id if coordinate.variable.startswith("theta[") else None,
             )
             target_seed = seed_for(reference_seed, "risk_reference_target", coordinate.variable)
-            if method.get("risk_moments", "legacy_joint") == "marginal":
+            if risk_moments_for(method) == "marginal":
                 mean, _, _ = marginal_summary(posterior, scalar, 1, draws, target_seed)
                 means.append(float(mean[0]))
             else:
@@ -151,7 +163,7 @@ def resolve_reference(model, data, base, target, method, provider, seed):
     theta = method.get("theta_star")
     theta_source = "explicit" if theta is not None else None
     need_theta = sampling_for(method) == "likelihood" or (
-        rule == "legacy_plugin" and "target_reference" not in method
+        rule == "plugin_estimate" and "target_reference" not in method
     )
     if theta is None and need_theta:
         if rule == "baseline_posterior_mean":
@@ -159,7 +171,7 @@ def resolve_reference(model, data, base, target, method, provider, seed):
             theta_source = "baseline_natural_parameter_mean"
         else:
             if model.dimension != 1:
-                raise DefinitionError("legacy_plugin requires explicit multivariate theta_star")
+                raise DefinitionError("plugin_estimate requires explicit multivariate theta_star")
             center = np.mean(data["y"])
             if model.name == "beta_binomial":
                 center /= model.options.get("trials", 20)
@@ -176,7 +188,7 @@ def resolve_reference(model, data, base, target, method, provider, seed):
             reference = target.values({v: np.array([theta[i]]) for i, v in enumerate(model.variables)})[0]
         except KeyError as error:
             raise DefinitionError(
-                "Derived target with legacy_plugin requires explicit target_reference"
+                "Derived target with plugin_estimate requires explicit target_reference"
             ) from error
         reference_source = "transform_of_plugin"
     if not np.all(np.isfinite(reference)):
@@ -276,7 +288,7 @@ class RiskSampler:
 
 
 class RiskDatasetBank:
-    """A shared path per replication (nested_sizes), or legacy per-size banks.
+    """Share one path per replication (nested_sizes) or use separate banks per size.
 
     No prior, method, target, candidate-grid position or B enters the draw key.
     For a fixed nested design, increasing B preserves the existing paths. Planning
@@ -381,7 +393,7 @@ def validate_risk_moments(model, data, info, base, target, method, grid):
         if not callable(getattr(model, "check_target_moments", None)):
             raise UncertifiedMoment("External risk adapter must provide check_target_moments")
         return  # The adapter is checked against each real dataset at runtime.
-    if method.get("reference_rule", "legacy_plugin") == "baseline_posterior_mean":
+    if reference_rule_for(method) == "baseline_posterior_mean":
         if "target_reference" not in method:
             check_target_moments(model, data, base, target, 1)
         if sampling_for(method) == "likelihood" and "theta_star" not in method:

@@ -1,4 +1,4 @@
-"""Minimal complete registration; no optimized posterior or legacy imports.
+"""Register a one-dimensional Gaussian model with a Stan posterior sampler.
 
 Stan determines the posterior sampler. This adapter supplies the scientific
 meaning Stan cannot infer: units, pseudo-data law, priors, and target variables.

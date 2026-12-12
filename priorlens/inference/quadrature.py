@@ -51,7 +51,7 @@ class SchoolPosterior(Posterior):
             ]
             edge = max(float(mass[:8].sum()), 0 if bounded else float(mass[-8:].sum()))
             delta = np.inf if previous is None else float(np.max(np.abs(summary - previous)))
-            # Legacy grid's stopping convention retained for regression; delta is exposed.
+            # After one expansion, stop on the edge-mass criterion and still report delta.
             if edge < tail_tol and (delta < tolerance or expansion >= 1):
                 converged = True
                 break

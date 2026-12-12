@@ -1,0 +1,29 @@
+# Keep school 1 fixed and vary only the seven other schools.
+schema_version: 1
+model: {name: eight_schools}
+data: ../eight_schools/data.json
+priors:
+  interest: {family: schools, mu_mean: 0, mu_sd: 25, tau_kind: half_t, tau_df: 4, tau_scale: 6}
+  baseline: {family: schools, mu_mean: 0, mu_sd: 25, tau_kind: half_t, tau_df: 4, tau_scale: 25}
+
+targets:
+  - id: school_1_marginal
+    coordinates: [{variable: "theta[1]"}]
+    focal_unit_id: school_1
+
+candidates:
+  meaning: number_deleted
+  unit: school
+  values: [0, 1, 2, 3, 4, 5, 6, 7]
+  min_retained: 1
+
+methods:
+  - preset: cp_subsample_deletion_v2
+    focal_protocol: fixed_observed_anchor_v1
+    region: equal_tail
+    paths: 16  # Small demonstration budget. Increase to check Monte Carlo stability.
+    posterior_draws: 1024
+
+inference: {backend: optimized}
+seed: 20260312
+output_root: results/advanced/focal_school

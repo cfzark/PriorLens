@@ -1,4 +1,4 @@
-# One observed group-level comparison; no simulated cohorts or paper-only code.
+# Compare the marginal posteriors of log(tau/10) across the two hyperpriors.
 data: ../../eight_schools/data.json
 model: eight_schools
 target: log_tau

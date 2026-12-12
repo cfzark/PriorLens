@@ -45,11 +45,11 @@ def build_paths(
     max_path_redraws=1000,
     source_seed=None,
 ):
-    """Optional, explicit conditioning on proper posteriors for the ENTIRE path.
+    """Optionally condition the whole path on posterior propriety.
 
-    The default raises on an inadmissible path when a check is supplied. The
-    low-level unchecked API is retained for legacy accelerator replay only.
-    Redraws occur after the initial bank, in path order; no individual m is redrawn.
+    With an admissibility check, the default raises on the first invalid path.
+    Without a check the caller is responsible for validating the path bank.
+    Redraws replace complete paths in order after the initial bank is built.
     """
     if invalid_path_policy not in {"error", "redraw_whole_path"}:
         raise DefinitionError("invalid_path_policy must be error or redraw_whole_path")
@@ -116,7 +116,7 @@ def _build_paths_raw(
         raise DefinitionError(f"Unknown pseudo-data scheme {scheme}")
     n, maximum = len(data["y"]), max(grid)
     candidates, sources = [], []
-    legacy_hash = hashlib.sha256()
+    scalar_hash = hashlib.sha256()
     for path in range(repetitions):
         empirical = scheme.startswith("bootstrap") or scheme == "subsample_deletion"
         theta1 = theta2 = None
@@ -135,8 +135,8 @@ def _build_paths_raw(
                 theta2 = theta1
             sources.append([theta1, theta2])
             if model.dimension == 1:
-                legacy_hash.update(np.asarray([path], dtype="<i8").tobytes())
-                legacy_hash.update(np.asarray([theta1[0], theta2[0]], dtype="<f8").tobytes())
+                scalar_hash.update(np.asarray([path], dtype="<i8").tobytes())
+                scalar_hash.update(np.asarray([theta1[0], theta2[0]], dtype="<f8").tobytes())
             if scheme.startswith("nested"):
                 positive = model.simulate(theta1, maximum, rng, data)
                 negative = model.simulate(theta2, maximum, rng, data)
@@ -188,11 +188,11 @@ def _build_paths_raw(
                     an = simulate(theta2, m, stream(m, 2), data)
                 p_data, q_data = model.append(data, ap), model.append(data, an)
                 if model.dimension == 1:
-                    legacy_hash.update(np.asarray([m], dtype="<i8").tobytes())
+                    scalar_hash.update(np.asarray([m], dtype="<i8").tobytes())
                     for additions in [ap, an]:
                         values = np.asarray(additions["y"], dtype="<f8")
-                        legacy_hash.update(np.asarray([len(values)], dtype="<i8").tobytes())
-                        legacy_hash.update(values.tobytes())
+                        scalar_hash.update(np.asarray([len(values)], dtype="<i8").tobytes())
+                        scalar_hash.update(values.tobytes())
             candidates.append({"path": path, "m": int(m), "positive_data": p_data, "negative_data": q_data})
     hash_rows = [
         {
@@ -202,5 +202,5 @@ def _build_paths_raw(
         }
         for r in candidates
     ]
-    checksum = legacy_hash.hexdigest() if model.dimension == 1 and not empirical else digest(hash_rows)
+    checksum = scalar_hash.hexdigest() if model.dimension == 1 and not empirical else digest(hash_rows)
     return PathBank(candidates, checksum, digest(sources))
