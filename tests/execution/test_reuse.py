@@ -74,7 +74,7 @@ class GeneralReuse(unittest.TestCase):
                                    for name in ["reference","reuse"]))
 
     def test_adapter_and_targets_contract(self):
-        cfg=ROOT/"examples/general/adapter.yaml"
+        cfg=ROOT/"examples/advanced/adapter.yaml"
         f=epss(config=cfg,targets=["beta0","beta1"],reps=2)
         for t in f.target:
             self.assertEqual(f[f.target==t].epss.iloc[0],epss(config=cfg,target=t,reps=2).epss.iloc[0])

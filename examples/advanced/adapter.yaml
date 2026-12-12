@@ -1,7 +1,7 @@
-# Match the same slope as linear.yaml using the Python adapter.
-data: data.json
+# Match the same slope as ../general/linear.yaml using the Python adapter.
+data: ../general/data.json
 model: user_regression
-stan: linear.stan
+stan: ../general/linear.stan
 adapter: adapter.py
 target: beta1
 field: loc.1

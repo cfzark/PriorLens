@@ -2,7 +2,7 @@
 schema_version: 1
 run_mode: smoke
 model: {name: normal_known, options: {sigma: 1}}
-data: ../preset/gaussian.json
+data: ../../examples/preset/gaussian.json
 priors:
   interest: {family: normal, mean: 0.5, sd: 0.4472135954999579}
   baseline: {family: flat}
@@ -55,4 +55,4 @@ methods:
 inference: {backend: optimized, posterior_reuse: none}
 execution: {}
 seed: 20260312
-output_root: results/advanced/risk_components
+output_root: results/fixtures/risk_components

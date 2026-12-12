@@ -9,7 +9,7 @@ from priorlens import epss
 from priorlens.methods.curvature import predictive_curve
 
 ROOT = Path(__file__).resolve().parents[2]
-REG = ROOT/"examples/general/curvature.yaml"
+REG = ROOT/"examples/advanced/curvature.yaml"
 
 
 class CustomCurvature(unittest.TestCase):

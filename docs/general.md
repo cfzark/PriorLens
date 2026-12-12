@@ -11,7 +11,7 @@ print(result[["target", "epss", "mean_min_loss"]])
 
 The [joint example](../examples/general/joint3.yaml) uses BridgeStan. Switch to [NUTS](../examples/general/joint3_nuts.yaml) to fit the same cubic model with CmdStan.
 
-For a single slope, compare the [direct Stan call](../examples/general/linear.yaml) with the [adapter configuration](../examples/general/adapter.yaml). Both use the same [linear model](../examples/general/linear.stan) and [data](../examples/general/data.json). The [Python adapter](../examples/general/adapter.py) also supports [curvature matching](../examples/general/curvature.yaml).
+For a single slope, use the [linear regression configuration](../examples/general/linear.yaml). It pairs the [Stan model](../examples/general/linear.stan) with the [data](../examples/general/data.json) and sets `row_fields: [y, x]` to keep each response and predictor together during resampling.
 
 The [shared parameter reference](preset.md) covers data/config, targets, prior sweeps, candidate sizes, method options and output. The headings below cover settings specific to custom models.
 
@@ -21,7 +21,9 @@ Path to a self-contained `.stan` file. Use fixed-dimensional parameters, includi
 
 ## `adapter`
 
-Path to a trusted Python model adapter. The adapter defines the resampling unit, data validation, row operations, predictive generation and any mathematical checks. The built-in direct Stan route already handles ordinary aligned independent rows. Use an adapter for grouped observations, a specialized generator, or an explicit propriety check for whole-path redraw.
+Optional path to a trusted Python file. For independent rows, `row_fields` is usually enough. Use an adapter to resample groups, customize predictive simulation or check posterior propriety before redrawing a path.
+
+The [advanced regression example](../examples/advanced/adapter.yaml) uses a [Python adapter](../examples/advanced/adapter.py) with the same linear model and data. The adapter calls the slope `beta1`, which corresponds to Stan's `beta[2]`. You can also reuse it for [curvature matching](../examples/advanced/curvature.yaml) or [joint and marginal targets](architecture.md#running-a-configuration).
 
 For a fit, the adapter exposes model identity and natural parameter names, row operations (`subset`, `append`), densities and parameter transformations. Predictive methods also use `simulate(theta, count, rng, design)`; moment methods need `check_target_moments`. A deterministic `check_posterior_admissibility` lets the path planner reject a whole inadmissible sequence. For curvature alone, the adapter supplies prior means, prior draws, log likelihood, log prior, and a pre-outcome design. The [loader](../priorlens/inference/provider.py) checks the appropriate contract.
 
@@ -93,4 +95,4 @@ Map scalar Stan parameters to fixed finite natural-scale bounds, for example `{"
 
 Read posterior diagnostic summaries and the resolved settings in `result.attrs["settings"]`. For importance sampling, inspect importance ESS, largest weight and split-sample diagnostics. For NUTS, check R-hat, bulk/tail ESS and divergences. Separately vary match budgets such as paths, cloud size or projections, and compare the leading candidate losses. Successful fits do not establish posterior propriety, especially on small or empty retained samples.
 
-To fit a model without calculating EPSS, use `priorlens posterior` with the separate [posterior-only YAML](../examples/advanced/lupus/posterior.yaml). See [advanced entry points](architecture.md#advanced-entry-points).
+To fit a model without calculating EPSS, see [posterior fitting](architecture.md#posterior-fitting).

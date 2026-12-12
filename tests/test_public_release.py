@@ -15,8 +15,9 @@ ROOT=Path(__file__).resolve().parents[1]
 
 
 class PublicReleaseTests(unittest.TestCase):
-    def test_example_configs(self):
-        for path in sorted((ROOT / "examples").rglob("*.yaml")):
+    def test_example_and_fixture_configs(self):
+        folders = (ROOT / "examples", ROOT / "tests/fixtures")
+        for path in sorted(p for folder in folders for p in folder.rglob("*.yaml")):
             with self.subTest(path=path.relative_to(ROOT)):
                 spec = yaml.safe_load(path.read_text(encoding="utf-8"))
                 if spec.get("workflow") == "posterior":

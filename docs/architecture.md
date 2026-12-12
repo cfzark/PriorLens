@@ -71,30 +71,24 @@ Optional per-method unsigned 64-bit seeds for replaying a saved analysis. Unlist
 
 For a compact YAML file, use [the public options](preset.md) with `epss(config=...)`, `run(path, output)` or `priorlens run --spec`. These interfaces share the same numerical defaults.
 
-Task manifests declare `schema_version: 1`. They support named targets, per-method candidate grids and resuming incomplete runs. See the [risk components example](../examples/advanced/risk_components.yaml) and the [school-specific example](#school-specific-effects). Run manifests with `priorlens.run` or `priorlens run --spec` on Linux, macOS or [WSL](installation.md#windows-limitations).
+For custom resampling, start with the [linear regression adapter](../examples/advanced/adapter.py). Use `epss(config="examples/advanced/adapter.yaml")` for the slope alone. The [regression manifest](../examples/advanced/regression.yaml) compares the intercept and slope jointly and separately across four methods. It uses small budgets for a quick demonstration.
 
-To fit Stan posteriors without EPSS, use the separate [posterior-only YAML](../examples/advanced/lupus/posterior.yaml):
+Task manifests declare `schema_version: 1`. They support named targets, per-method candidate grids and resuming incomplete runs. From the repository root on Linux, macOS or [WSL](installation.md#windows-limitations), validate the 12 tasks and run them in a fresh directory.
 
 ```bash
-priorlens posterior --spec examples/advanced/lupus/posterior.yaml --output results/lupus_posterior
+priorlens validate --spec examples/advanced/regression.yaml
+priorlens run --spec examples/advanced/regression.yaml --output results/regression
 ```
 
-Use `--backend importance` for the BridgeStan route. Use a fresh output directory and check diagnostics before interpreting either fit. For EPSS output, keep the resolved settings and compare numerical diagnostics, losses and selected candidates at the same seeds when changing budgets.
+Read the estimates in `results/regression/selected.csv`. Check diagnostics and increase the simulation budgets before interpreting the estimates.
+
+## Posterior fitting
+
+Use `priorlens posterior --help` for Stan fits without EPSS. This command takes a separate specification with `workflow: posterior`. Choose `--backend general` for CmdStan NUTS or `--backend importance` for BridgeStan.
 
 ## School-specific effects
 
-The [Eight Schools manifest](../examples/advanced/focal_school.yaml) compares the **marginal effect of school 1**, `theta[1]`, on its original scale. Both priors use an independent Normal(0, 25^2) prior on the population mean. The half-t prior on the population SD has four degrees of freedom and scale 6 under the target prior or 25 under the baseline.
-
-Run these commands from the repository root with a fresh output directory.
-
-```bash
-priorlens validate --spec examples/advanced/focal_school.yaml
-priorlens run --spec examples/advanced/focal_school.yaml --output results/advanced/focal_school
-```
-
-Read `epss` in `results/advanced/focal_school/selected.csv` in units of **other schools**. School 1 always appears once with its observed estimate 28 and standard error 15. To study another school, change `theta[1]` and `focal_unit_id: school_1` together to match the same original row, and update the target ID.
-
-Each of 16 demonstration paths orders the other seven schools without replacement. Both arms use the same nested subsets, deleting 0 through 7 other schools. For each path, [CP](methods.md#coverage) minimizes the H1 loss using reciprocal coverage of 95% equal-tail intervals. Exact ties favor fewer deletions, then opposite signs cancel. The reported EPSS averages the signed selections. A positive sign indicates deletion under the target prior. Increase `paths` and vary `seed` to assess Monte Carlo stability.
+To compare the marginal posterior of a particular school effect, use a task manifest with `priorlens.run`. For school 1, set the target coordinate to `theta[1]` and `focal_unit_id` to `school_1`. Both must identify the same original school. Set `focal_protocol: fixed_observed_anchor_v1` on the CP method. Each path keeps that school once and deletes only other schools. With eight schools the deletion grid can run from 0 to 7, and the EPSS unit is **other schools**.
 
 <details>
 <summary>Batch execution and manifest method options</summary>
@@ -107,19 +101,19 @@ the numerical runtime against the original plan.
 For task-level scheduling, plan the run, execute each task group and then merge:
 
 ```bash
-priorlens plan --spec examples/advanced/risk_components.yaml
-priorlens run-task-group --manifest results/advanced/risk_components/manifest.tsv --group-index 0 --group-size 10
-priorlens merge --root results/advanced/risk_components
+priorlens plan --spec examples/advanced/regression.yaml
+priorlens run-task-group --manifest results/advanced/regression/manifest.tsv --group-index 0 --group-size 12
+priorlens merge --root results/advanced/regression
 ```
 
-Group 0 covers all four tasks in this example. For larger runs, execute every group before merging.
+Group 0 covers all 12 tasks in this example. For larger runs, execute every group before merging.
 For independent serial workers, set `OPENBLAS_NUM_THREADS=1` and
 `OMP_NUM_THREADS=1`. Use `priorlens run --resume` with the original specification
 to continue a partially completed run.
 
 ### Manifest method options
 
-These keys belong in entries under `methods` in the advanced manifest. See the [risk components example](../examples/advanced/risk_components.yaml) for the YAML structure and the [resolver](../priorlens/methods/registry.py) for accepted values. The compact interface has its own [preset](preset.md) and [general](general.md) parameters.
+These keys belong in entries under `methods` in the advanced manifest. See the [regression manifest](../examples/advanced/regression.yaml) for the YAML structure and the [resolver](../priorlens/methods/registry.py) for accepted values. The compact interface has its own [preset](preset.md) and [general](general.md) parameters.
 
 #### Identity and scope
 

@@ -17,7 +17,7 @@ from priorlens.inference.stan_posterior import (load_posterior_spec, validate_po
 from priorlens.core import DefinitionError, NumericalFailure, TargetSpec
 
 ROOT = Path(__file__).resolve().parents[2]
-EXAMPLE = ROOT/'examples/advanced/lupus/posterior.yaml'
+EXAMPLE = ROOT/'tests/fixtures/lupus/posterior.yaml'
 
 
 class GaussianBridge:

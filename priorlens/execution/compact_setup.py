@@ -302,7 +302,7 @@ def target_grid(model, target, targets, interest, field, location, step, locatio
     ):
         raise ValueError(
             "School-specific effects require a task manifest with a fixed observed school. "
-            "Use priorlens.run with examples/advanced/focal_school.yaml. "
+            "Use priorlens.run and set focal_unit_id to the original school ID. "
             "See docs/architecture.md#school-specific-effects."
         )
     # A flat target has no location. It can still be compared as one pair.

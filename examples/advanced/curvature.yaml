@@ -1,7 +1,7 @@
 # Compare slope curvature against a weak normal prior at the same mean.
-data: data.json
+data: ../general/data.json
 model: user_regression
-stan: linear.stan
+stan: ../general/linear.stan
 adapter: adapter.py
 method: curvature
 target: beta1

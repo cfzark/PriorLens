@@ -16,7 +16,8 @@ from priorlens.models.builtin import BuiltinModel
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT/"examples/preset/gaussian.json"
-CUSTOM = ROOT/"examples/general"
+GENERAL = ROOT/"examples/general"
+ADVANCED = ROOT/"examples/advanced"
 
 
 class EasyTests(unittest.TestCase):
@@ -84,7 +85,7 @@ class EasyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"epsilon_c"):
             epss(DATA,model="normal_known",method="coverage",epsilon_c=5)
         with self.assertRaisesRegex(ValueError,"epsilon_c"):
-            epss(config=CUSTOM/"curvature.yaml",epsilon_c=5)
+            epss(config=ADVANCED/"curvature.yaml",epsilon_c=5)
 
     def test_cli_multiple_methods(self):
         from priorlens.cli import main
@@ -135,15 +136,15 @@ class EasyTests(unittest.TestCase):
         for bad in [dict(method="unknown"),dict(candidates=[0,9]),dict(moment_style="wiesenfarth")]:
             with self.assertRaises(ValueError): epss(DATA,model="normal_known",**bad)
 
-    def test_cli_and_portable_example(self):
+    def test_cli_and_adapter_example(self):
         with tempfile.TemporaryDirectory() as tmp:
             out=Path(tmp)/"estimate"
-            cli=subprocess.run([sys.executable,"-m","priorlens","epss","--config",str(CUSTOM/"adapter.yaml"),
+            cli=subprocess.run([sys.executable,"-m","priorlens","epss","--config",str(ADVANCED/"adapter.yaml"),
                             "--output",str(out)],capture_output=True,text=True,check=True)
             self.assertIn("Coverage-based matching",cli.stdout)
             self.assertEqual(json.loads((out/"settings.json").read_text())["locations"],[1.0])
             self.assertTrue((out/"epss.csv").exists())
-            with self.assertRaises(FileExistsError): epss(config=CUSTOM/"adapter.yaml",output=out)
+            with self.assertRaises(FileExistsError): epss(config=ADVANCED/"adapter.yaml",output=out)
 
     def test_failure_record(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -172,7 +173,7 @@ class EasyTests(unittest.TestCase):
             def log_density_hessian(self,z,**k): return (*self.log_density_gradient(z),-self.h)
         fake=SimpleNamespace(compile_model=lambda path:"lib",StanModel=GaussianKernel)
         with patch.dict(sys.modules,bridgestan=fake):
-            r=epss(config=CUSTOM/"linear.yaml")
+            r=epss(config=GENERAL/"linear.yaml")
         self.assertTrue(np.isfinite(r.epss[0]))
         self.assertEqual({d["N"] for d in seen},{5,6})
         diagnostics=r.attrs["settings"]["stan_fit_diagnostics"]
@@ -190,6 +191,6 @@ class EasyTests(unittest.TestCase):
     @unittest.skipUnless(importlib.util.find_spec("bridgestan") and os.getenv("BRIDGESTAN"),
                          "requires configured BridgeStan toolchain")
     def test_compiled_custom_stan(self):
-        x=epss(config=CUSTOM/"linear.yaml")
+        x=epss(config=GENERAL/"linear.yaml")
         self.assertLessEqual(abs(x.epss[0]),1)
         self.assertGreaterEqual(x.mean_min_loss[0],0)

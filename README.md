@@ -58,7 +58,7 @@ For a quick terminal demo, run `python -m examples.conjugate` to compare [Gaussi
 | --- | --- |
 | [Preset](examples/preset/) | Fit [Midge](examples/preset/midge.yaml), [Eight Schools](examples/preset/eight_schools.yaml) or [Lupus](examples/preset/lupus.yaml) with a built-in model. |
 | [General](examples/general/) | Match a [single slope](examples/general/linear.yaml) or [three coefficients jointly](examples/general/joint3.yaml) in Stan. |
-| [Advanced](examples/advanced/) | [Keep one school fixed](examples/advanced/focal_school.yaml) or [compare several targets](examples/advanced/regression.yaml) in a task manifest. |
+| [Advanced](examples/advanced/) | Customize resampling with a [Python adapter](examples/advanced/adapter.py). Start with [one slope](examples/advanced/adapter.yaml) or [compare multiple targets](examples/advanced/regression.yaml). |
 
 ### Use a built-in model
 

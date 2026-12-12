@@ -44,7 +44,7 @@ class NearestNeighborMatching(unittest.TestCase):
             KNNReference(np.column_stack((x,x)),5)
 
     def test_adapter_path_archive_and_aggregation(self):
-        config=ROOT/"examples/general/adapter.yaml"
+        config=ROOT/"examples/advanced/adapter.yaml"
         with tempfile.TemporaryDirectory() as tmp:
             dest=Path(tmp)/"out"
             opts=dict(config=config, method="lin", lin_estimator="knn", candidates=[-1,0,1],

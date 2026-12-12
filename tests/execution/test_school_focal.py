@@ -34,11 +34,11 @@ def focal(j=1):
 
 
 class SchoolFocalFast(unittest.TestCase):
-    def test_public_focal_example_and_compact_guidance(self):
-        path = ROOT / "examples/advanced/focal_school.yaml"
+    def test_focal_manifest_and_compact_guidance(self):
+        path = ROOT / "tests/fixtures/focal_school.yaml"
         task, = validate(path)
         for target in ("theta[1]", task["target"]):
-            with self.subTest(target=target), self.assertRaisesRegex(ValueError, path.name):
+            with self.subTest(target=target), self.assertRaisesRegex(ValueError, r"priorlens\.run.*focal_unit_id.*#school-specific-effects"):
                 epss(task["data"], model="eight_schools", target=target)
 
         result, rows, selected, _ = run_method(

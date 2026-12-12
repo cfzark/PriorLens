@@ -3,5 +3,5 @@ include docs/assets/priorlens-readme.svg docs/assets/plot_readme.py
 recursive-include examples *.py *.stan *.yaml *.json
 include examples/priorlens_tutorial.ipynb
 recursive-include tests *.py
-recursive-include tests/fixtures *.yaml *.stan
+recursive-include tests/fixtures *.yaml *.stan *.json
 recursive-include tools *.py

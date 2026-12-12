@@ -1,7 +1,7 @@
 # Keep school 1 fixed and vary only the seven other schools.
 schema_version: 1
 model: {name: eight_schools}
-data: ../preset/eight_schools.json
+data: ../../examples/preset/eight_schools.json
 priors:
   interest: {family: schools, mu_mean: 0, mu_sd: 25, tau_kind: half_t, tau_df: 4, tau_scale: 6}
   baseline: {family: schools, mu_mean: 0, mu_sd: 25, tau_kind: half_t, tau_df: 4, tau_scale: 25}
@@ -26,4 +26,4 @@ methods:
 
 inference: {backend: optimized}
 seed: 20260312
-output_root: results/advanced/focal_school
+output_root: results/fixtures/focal_school
