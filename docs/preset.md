@@ -25,7 +25,7 @@ The result is a pandas DataFrame with one row per method, target and prior setti
 
 ### `data`
 
-Supply a Python mapping or JSON file. Gaussian, Poisson, binomial and NIG presets take `y`; Eight Schools also takes aligned standard errors `s`, and Lupus takes aligned, preprocessed `x`. A row is a school in Eight Schools and one observation in the other built-ins. See [the three observed datasets](../examples/easy/realdata/).
+Supply a Python mapping or a JSON file. In compact YAML, use an inline mapping such as `data: {y: [1, 2, 3]}` or a path such as `data: data.json`. Gaussian, Poisson, binomial and NIG presets take `y`. Eight Schools also takes aligned standard errors `s`, and Lupus takes aligned, preprocessed `x`. A row is a school in Eight Schools and one observation in the other built-ins. See [the three observed datasets](../examples/easy/realdata/).
 
 ### `config`
 

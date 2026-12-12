@@ -30,9 +30,12 @@ class CoverageTests(unittest.TestCase):
         np.testing.assert_array_equal(minima, [.1, .1, .1])
 
     def test_nonfinite_path_is_not_dropped(self):
-        positive = np.array([[.4, .2], [.4, np.nan]])
-        with self.assertRaises(NumericalFailure):
-            select(positive, np.full_like(positive, .4), np.array([0, 1]))
+        for value in (np.nan, np.inf, -np.inf):
+            for arm in (0, 1):
+                losses = np.full((2, 2, 2), .4)
+                losses[arm, 1, 1] = value
+                with self.subTest(arm=arm, value=value), self.assertRaises(NumericalFailure):
+                    select(*losses, np.array([0, 1]))
 
     def test_deletion_bound(self):
         with self.assertRaises(DefinitionError): validate_grid([0,8],"number_deleted",8)

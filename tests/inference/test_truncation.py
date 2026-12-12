@@ -9,7 +9,6 @@ import yaml
 
 from priorlens import epss, DefinitionError, Measure
 from priorlens.inference.stan_posterior import load_posterior_spec
-from priorlens.matching.coverage_measures import central_cached_mass
 from priorlens.matching.regions import central_region
 from priorlens.models.truncation import bounded_stan_source
 
@@ -66,5 +65,5 @@ class BoundsTests(unittest.TestCase):
         values = rng.integers(-3, 5, size=(150, 2))
         measure = Measure(values, rng.integers(0, 8, size=len(values)))
         for alpha in (.05, .2, .5):
-            self.assertEqual(central_cached_mass(measure, alpha).diagnostics(),
+            self.assertEqual(central_region(measure, alpha, cache_mass=True).diagnostics(),
                              central_region(measure, alpha).diagnostics())

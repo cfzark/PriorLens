@@ -5,6 +5,7 @@ normalizing constant cancels between each region's threshold and membership
 test. Finite weighted support approximates both calibration and coverage;
 this is not an exact continuous-mass integration certificate.
 """
+
 from dataclasses import dataclass
 from typing import Callable
 
@@ -28,6 +29,7 @@ class DensityHDR:
     Rank by target density, not integration weight. Use the same density
     function and threshold to test the other posterior's points.
     """
+
     log_density: Callable
     dimension: int
     log_cutoff: float
@@ -49,19 +51,23 @@ class DensityHDR:
     def diagnostics(self):
         """Report achieved mass and the probability tied at the density threshold."""
         return {
-            "algorithm": "pdf_ranked_hdr_v1", "dimension": self.dimension,
-            "log_cutoff": self.log_cutoff, "density_source": self.density_source,
+            "algorithm": "pdf_ranked_hdr_v1",
+            "dimension": self.dimension,
+            "log_cutoff": self.log_cutoff,
+            "density_source": self.density_source,
             "cutoff_rule": "descending_density_weighted_mass_no_interpolation",
             "boundary_rule": "include_all_equal_density_points",
-            "nominal_mass": self.nominal_mass, "own_mass": self.own_mass,
+            "nominal_mass": self.nominal_mass,
+            "own_mass": self.own_mass,
             "mass_error": self.own_mass - self.nominal_mass,
-            "strict_interior_mass": self.strict_mass, "boundary_mass": self.boundary_mass,
+            "strict_interior_mass": self.strict_mass,
+            "boundary_mass": self.boundary_mass,
             "max_atom_weight": self.max_atom_weight,
             "mass_evaluation": "weighted_posterior_support",
         }
 
 
-def density_hdr_region(measure, alpha=.05):
+def density_hdr_region(measure, alpha=0.05):
     """Highest-density superlevel set with weighted own mass >= 1-alpha.
 
     Sort actual target density values descending and include the first level
@@ -77,8 +83,10 @@ def density_hdr_region(measure, alpha=.05):
         raise DefinitionError("PDF HDR requires at least one coordinate")
     log_density = measure.logpdf if measure.logpdf is not None else measure.log_kernel
     if log_density is None:
-        raise DefinitionError("pdf_hdr requires a target logpdf or log_kernel; "
-                              "a joint density is not a marginal density; no KDE fallback")
+        raise DefinitionError(
+            "pdf_hdr requires a target logpdf or log_kernel; "
+            "a joint density is not a marginal density; no KDE fallback"
+        )
     positive = measure.weights > 0
     weights = measure.weights[positive]
     scores = _scores(log_density, measure.values[positive])
@@ -90,7 +98,14 @@ def density_hdr_region(measure, alpha=.05):
     index = min(int(np.searchsorted(cumulative, 1 - alpha, side="left")), len(order) - 1)
     cutoff = float(scores[order[index]])
     inside, boundary = scores >= cutoff, scores == cutoff
-    return DensityHDR(log_density, dimension, cutoff, 1 - alpha,
-                      float(weights @ inside), float(weights @ (scores > cutoff)),
-                      float(weights @ boundary), float(weights.max()),
-                      "normalized_logpdf" if measure.logpdf is not None else "unnormalized_log_kernel")
+    return DensityHDR(
+        log_density,
+        dimension,
+        cutoff,
+        1 - alpha,
+        float(weights @ inside),
+        float(weights @ (scores > cutoff)),
+        float(weights @ boundary),
+        float(weights.max()),
+        "normalized_logpdf" if measure.logpdf is not None else "unnormalized_log_kernel",
+    )

@@ -1,4 +1,5 @@
 """Small, explicit numerical and scientific contracts."""
+
 from __future__ import annotations
 
 import hashlib
@@ -53,7 +54,9 @@ def native(x):
 
 def digest(x):
     """Hash the canonical JSON representation used for reproducible task keys."""
-    return hashlib.sha256(json.dumps(native(x), sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+    return hashlib.sha256(
+        json.dumps(native(x), sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    ).hexdigest()
 
 
 def sampling_data(data):
@@ -84,7 +87,7 @@ def seed_for(seed, *keys, scheme=None):
     scheme = scheme or _seed_scheme.get()
     if scheme not in SEED_SCHEMES:
         raise DefinitionError(f"Unknown seed_scheme {scheme}")
-    return int(digest([int(seed), *keys])[:SEED_SCHEMES[scheme]], 16)
+    return int(digest([int(seed), *keys])[: SEED_SCHEMES[scheme]], 16)
 
 
 def write_json(path, obj):
@@ -116,6 +119,7 @@ class Coordinate:
 
     For a log coordinate the result is log(x/reference)/scale.
     """
+
     variable: str
     transform: str = "identity"
     scale: float = 1.0
@@ -124,7 +128,12 @@ class Coordinate:
     def __post_init__(self):
         if self.transform not in {"identity", "log", "square", "logit"}:
             raise DefinitionError(f"Unknown transform {self.transform}")
-        if not np.isfinite(self.scale) or self.scale <= 0 or not np.isfinite(self.reference) or self.reference <= 0:
+        if (
+            not np.isfinite(self.scale)
+            or self.scale <= 0
+            or not np.isfinite(self.reference)
+            or self.reference <= 0
+        ):
             raise DefinitionError("Coordinate scale/reference must be finite and positive")
 
     def forward(self, x):
@@ -137,7 +146,7 @@ class Coordinate:
         elif self.transform == "square":
             if np.any(x < 0):
                 raise DefinitionError("square coordinate is supported only on nonnegative support")
-            x = x ** 2
+            x = x**2
         elif self.transform == "logit":
             if np.any((x <= 0) | (x >= 1)):
                 raise DefinitionError("logit requires open unit support")
@@ -147,6 +156,7 @@ class Coordinate:
     def inverse(self, z):
         """Undo scaling and transformation, e.g. before simulating on the natural scale."""
         from scipy.special import expit
+
         z = np.asarray(z) * self.scale
         if self.transform == "log":
             return self.reference * np.exp(z)
@@ -180,6 +190,7 @@ class TargetSpec:
 
     One coordinate defines a marginal target; several define one joint target.
     """
+
     id: str
     coordinates: tuple[Coordinate, ...]
     focal_unit_id: str | None = None
@@ -213,6 +224,7 @@ class Measure:
     functions describe this same target, not the full parameter vector.
     Integration weights measure probability mass; they are not density ranks.
     """
+
     values: np.ndarray
     weights: np.ndarray
     logpdf: Callable | None = None
@@ -231,7 +243,12 @@ class Measure:
         self.weights = np.asarray(self.weights, dtype=float)
         if self.values.ndim != 2 or self.weights.shape != (len(self.values),) or not len(self.values):
             raise NumericalFailure("Invalid posterior measure dimensions")
-        if not np.all(np.isfinite(self.values)) or not np.all(np.isfinite(self.weights)) or np.any(self.weights < 0) or self.weights.sum() <= 0:
+        if (
+            not np.all(np.isfinite(self.values))
+            or not np.all(np.isfinite(self.weights))
+            or np.any(self.weights < 0)
+            or self.weights.sum() <= 0
+        ):
             raise NumericalFailure("Invalid posterior points/weights")
         self.weights = self.weights / self.weights.sum()
         if self.mean is None:
@@ -260,6 +277,7 @@ class Posterior:
     Subclasses supply joint draws or specialized target measures; projecting to a
     marginal does not refit the model.
     """
+
     model: Any
     data: dict
     prior: dict
@@ -289,7 +307,13 @@ def validate_grid(values, meaning, n, min_retained=1):
         raise DefinitionError("Candidate values must be a nonempty finite integer list")
     if len(np.unique(x)) != len(x) or np.any(np.diff(x) <= 0):
         raise DefinitionError("Candidate values must be sorted and unique; no silent coercion")
-    if meaning not in {"number_augmented", "number_deleted", "pseudo_sample_size", "baseline_size_offset", "informative_size_reduction"}:
+    if meaning not in {
+        "number_augmented",
+        "number_deleted",
+        "pseudo_sample_size",
+        "baseline_size_offset",
+        "informative_size_reduction",
+    }:
         raise DefinitionError(f"Unknown candidate meaning {meaning}")
     if meaning in {"number_augmented", "number_deleted", "pseudo_sample_size"} and np.any(x < 0):
         raise DefinitionError("Counts must be nonnegative")

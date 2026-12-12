@@ -1,4 +1,5 @@
 """Keyword-only analysis settings shared by Python, YAML, CLI and worker processes."""
+
 from dataclasses import dataclass
 from typing import Any
 
@@ -6,10 +7,11 @@ from typing import Any
 @dataclass(frozen=True, kw_only=True)
 class SamplingOptions:
     """Posterior fitting and custom model inputs."""
+
     stan: Any = None
     adapter: Any = None
     row_fields: Any = None
-    stan_response: Any = 'y_rep'
+    stan_response: Any = "y_rep"
     stan_response_placeholder: int = 0
     stan_finite_moments: int = 0
     stan_prior_mean_field: Any = None
@@ -23,8 +25,9 @@ class SamplingOptions:
 @dataclass(frozen=True, kw_only=True)
 class MatchingOptions:
     """Loss and method-specific settings."""
+
     risk_aggregation: str | None = None
-    moment_style: str = 'reimherr'
+    moment_style: str = "reimherr"
     reference: Any = None
     sampling: Any = None
     loss: Any = None
@@ -48,9 +51,10 @@ class MatchingOptions:
 @dataclass(frozen=True, kw_only=True)
 class PathOptions:
     """Candidate design, random streams and admissibility."""
+
     reps: int | list[int] | tuple[int, ...] = 100
     seed: int = 20260312
-    seed_scheme: Any = 'sha256_64_v2'
+    seed_scheme: Any = "sha256_64_v2"
     candidates: Any = None
     method_seeds: Any = None
     invalid_path_policy: Any = None
@@ -63,9 +67,10 @@ class PathOptions:
 @dataclass(frozen=True, kw_only=True)
 class AnalysisRequest(SamplingOptions, MatchingOptions, PathOptions):
     """One complete public request, independent of its input format."""
+
     data: Any
     model: Any = None
-    method: Any = 'coverage'
+    method: Any = "coverage"
     location: Any = None
     step: Any = None
     target: Any = None
@@ -75,7 +80,7 @@ class AnalysisRequest(SamplingOptions, MatchingOptions, PathOptions):
     field: Any = None
     model_options: Any = None
     output: Any = None
-    details: Any = 'summary'
+    details: Any = "summary"
     workers: int = 1
     location_grid: Any = None
-    baseline_truncation: Any = 'auto'
+    baseline_truncation: Any = "auto"

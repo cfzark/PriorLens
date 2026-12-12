@@ -1,8 +1,15 @@
 import argparse
 import json
-from pathlib import Path
+
 from priorlens.core import native
-from priorlens.execution.experiments import load_spec, resolved_tasks, prepare, run_task, run_task_group, merge
+from priorlens.execution.experiments import (
+    load_spec,
+    merge,
+    prepare,
+    resolved_tasks,
+    run_task,
+    run_task_group,
+)
 
 
 def main():
@@ -26,12 +33,13 @@ def main():
     p = sub.add_parser("calibrate-cp")
     p.add_argument("--root", action="append", required=True)
     p.add_argument("--output", required=True)
-    p.add_argument("--quantile", type=float, default=.95)
+    p.add_argument("--quantile", type=float, default=0.95)
     p.add_argument("--location-field", action="append", default=[])
     p.add_argument("--declare-no-conflict", action="store_true", required=True)
     args = parser.parse_args()
     if args.command == "calibrate-cp":
         from priorlens.execution.calibration import calibrate
+
         result = calibrate(args.root, args.output, args.quantile, args.location_field)
     elif args.command == "run-task":
         result = run_task(args.manifest, args.task_id)
@@ -39,11 +47,12 @@ def main():
         ids = args.task_ids
         if ids is None:
             import pandas as pd
+
             if args.group_index < 0 or args.group_size < 1:
                 parser.error("group-index must be nonnegative and group-size positive")
             rows = pd.read_csv(args.manifest, sep="\t")
             start = args.group_index * args.group_size
-            ids = rows.task_id.iloc[start:start + args.group_size].tolist()
+            ids = rows.task_id.iloc[start : start + args.group_size].tolist()
         result = run_task_group(args.manifest, ids)
     elif args.command == "merge":
         result = merge(args.root)
@@ -51,11 +60,16 @@ def main():
         spec = load_spec(args.spec)
         if args.command == "validate-spec":
             tasks = resolved_tasks(spec)
-            result = [{k: t[k] for k in ["prior_id", "target", "method", "candidates", "inference"]} for t in tasks]
+            result = [
+                {k: t[k] for k in ["prior_id", "target", "method", "candidates", "inference"]} for t in tasks
+            ]
         else:
             result = prepare(spec, args.resume)
             if args.command == "run":
-                if result["n_pending"] and (spec["inference"].get("school_cache_by_data") or spec["inference"].get("school_engine") == "batched"):
+                if result["n_pending"] and (
+                    spec["inference"].get("school_cache_by_data")
+                    or spec["inference"].get("school_engine") == "batched"
+                ):
                     run_task_group(result["manifest"], range(result["n_pending"]))
                 else:
                     for task_id in range(result["n_pending"]):

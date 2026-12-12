@@ -87,7 +87,7 @@ class EmpiricalStan(unittest.TestCase):
         self.assertEqual(f.attrs["settings"]["clarke"]["clarke_max_fits"],5000)
 
     def test_clarke_default_budget_boundary_without_fitting(self):
-        from priorlens.methods.clarke_exact import knn_workload
+        from priorlens.methods.clarke import knn_workload
         with self.assertWarnsRegex(UserWarning,"5000 baseline fits"):
             self.assertEqual(knn_workload(10,[1],500,5000),10)
         with self.assertRaisesRegex(ValueError,"5001 baseline fits"):

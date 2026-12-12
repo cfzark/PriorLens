@@ -6,7 +6,7 @@ from scipy.integrate import quad
 import yaml
 
 from priorlens import epss
-from priorlens.methods import lin_kl as lin
+from priorlens.methods import lin
 from priorlens.core import DefinitionError
 from priorlens.execution.experiments import resolved_tasks
 from priorlens.models.builtin import BuiltinModel

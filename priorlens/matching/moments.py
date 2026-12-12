@@ -3,12 +3,10 @@
 Checks are independent of inference: an IS/MCMC cloud cannot certify its own
 tail moments. No checks are imposed on CP merely because Measure has moments.
 """
+
 import numpy as np
 
-from priorlens.core import (TargetSpec, DefinitionError,
-                   UncertifiedMoment, NumericalFailure)
-
-
+from priorlens.core import DefinitionError, NumericalFailure, TargetSpec, UncertifiedMoment
 
 
 def check_target_moments(model, data, prior, target, order, *, sample_size=None):
@@ -21,9 +19,14 @@ def check_target_moments(model, data, prior, target, order, *, sample_size=None)
         raise DefinitionError("Moment order must be 1 or 2")
     hook = getattr(model, "check_target_moments", None)
     if hook is None:
-        raise UncertifiedMoment("External adapter must implement check_target_moments(data, prior, target, order)")
-    audit = (hook(data, prior, target, order) if sample_size is None else
-             hook(data, prior, target, order, sample_size=sample_size))
+        raise UncertifiedMoment(
+            "External adapter must implement check_target_moments(data, prior, target, order)"
+        )
+    audit = (
+        hook(data, prior, target, order)
+        if sample_size is None
+        else hook(data, prior, target, order, sample_size=sample_size)
+    )
     if not isinstance(audit, dict) or audit.get("certified") is not True:
         raise UncertifiedMoment("Model did not certify the requested target moments")
     return audit
@@ -46,15 +49,22 @@ def marginal_summary(post, target, order, draws=1024, seed=123):
         if exact is not None:
             mean, variance, engine = exact
         else:
-            scalar = TargetSpec("risk_moment_"+c.variable, (c,), target.focal_unit_id)
+            scalar = TargetSpec("risk_moment_" + c.variable, (c,), target.focal_unit_id)
             measure = post.target(scalar, draws, seed)
             mean = float(measure.mean[0])
-            variance = float(measure.covariance[0, 0]) if order == 2 else 0.
-            engine = ("collapsed_grid_marginals" if post.engine == "collapsed_grid" else
-                      "weighted_marginals" if hasattr(post, "weights") else "sampled_marginals")
+            variance = float(measure.covariance[0, 0]) if order == 2 else 0.0
+            engine = (
+                "collapsed_grid_marginals"
+                if post.engine == "collapsed_grid"
+                else "weighted_marginals" if hasattr(post, "weights") else "sampled_marginals"
+            )
         if not np.isfinite(mean) or not np.isfinite(variance) or variance < -1e-10:
             raise NumericalFailure("Certified finite risk moments were not numerically resolved")
         means.append(mean)
-        variances.append(max(0., variance))
+        variances.append(max(0.0, variance))
         engines.append(engine)
-    return np.asarray(means), np.asarray(variances), {**audit, "engines": engines, "variance_used": order == 2}
+    return (
+        np.asarray(means),
+        np.asarray(variances),
+        {**audit, "engines": engines, "variance_used": order == 2},
+    )

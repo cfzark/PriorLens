@@ -17,14 +17,14 @@ from pathlib import Path
 
 class RiskComponents(unittest.TestCase):
     def test_exact_risk_ties_and_near_tie(self):
-        from priorlens.matching.risk_selection import risk_index
+        from priorlens.matching.selection import risk_index
         grid = np.array([-8,-7,-3,0,3])
         gaps = np.array([[1,1,2,2,2], [2,2,1,2,1], [1,1,1,1,1],
                          [1,np.nextafter(1.,2.),2,2,2]])
         np.testing.assert_array_equal(grid[risk_index(grid,gaps)], [-7,0,0,-8])
         np.testing.assert_array_equal(grid[risk_index(grid,gaps.T,axis=0)], [-7,0,0,-8])
         np.testing.assert_array_equal(grid[risk_index(grid,gaps,'wiesenfarth')], [-7,0,0,-8])
-        from priorlens.matching.risk_selection import signed_minimum
+        from priorlens.matching.selection import signed_minimum
         self.assertEqual(signed_minimum([-3,-2,2],[1,0,0]),0)
         # Actual estimator: same posterior at all sample sizes (constant loss).
         with patch('priorlens.methods.moment.risk_from_moments',return_value=1.):

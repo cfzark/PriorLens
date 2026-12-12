@@ -7,7 +7,7 @@ import pandas as pd
 from scipy.integrate import quad
 from scipy.stats import norm
 from priorlens import epss
-from priorlens.methods.clarke_exact import EmpiricalSearch
+from priorlens.methods.clarke import EmpiricalSearch
 from priorlens.core import Coordinate, TargetSpec
 from priorlens.methods.registry import resolve_method, run_method
 from priorlens.models.builtin import BuiltinModel

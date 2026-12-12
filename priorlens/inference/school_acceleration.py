@@ -4,6 +4,7 @@ Ported design: scripts/run_eight_schools_simulation.py batch quadrature.
 Unlike an all-rows stopping test, each row stops on exactly its scalar grid.
 No legacy runner is imported and no RNG is consumed by this module.
 """
+
 import numpy as np
 from scipy import stats
 from scipy.special import logsumexp
@@ -26,9 +27,19 @@ def validate_settings(model, settings):
         raise DefinitionError("school_cache_by_data must be boolean")
     if not isinstance(settings.get("school_cache_quantiles", False), bool):
         raise DefinitionError("school_cache_quantiles must be boolean")
-    if engine == "batched" or settings.get("school_cache_by_data", False) or settings.get("school_quantile_engine", "brentq") != "brentq":
-        if model.name != "eight_schools" or settings.get("backend", "auto") not in {"auto", "optimized"} or settings.get("posterior_reuse", "none") != "none":
-            raise DefinitionError("School acceleration requires Eight Schools optimized/auto without importance reuse")
+    if (
+        engine == "batched"
+        or settings.get("school_cache_by_data", False)
+        or settings.get("school_quantile_engine", "brentq") != "brentq"
+    ):
+        if (
+            model.name != "eight_schools"
+            or settings.get("backend", "auto") not in {"auto", "optimized"}
+            or settings.get("posterior_reuse", "none") != "none"
+        ):
+            raise DefinitionError(
+                "School acceleration requires Eight Schools optimized/auto without importance reuse"
+            )
 
 
 def batch_posteriors(model, datasets, prior, settings):
@@ -43,8 +54,8 @@ def batch_posteriors(model, datasets, prior, settings):
     size = int(settings.get("school_grid_size", 801))
     tail_tol = settings.get("tail_tol", 1e-10)
     tolerance = settings.get("school_convergence_tol", 1e-5)
-    center = np.log(max(1., prior["tau_scale"]))
-    lo, hi = min(-12., center - 10), max(np.log(500.), center + 8)
+    center = np.log(max(1.0, prior["tau_scale"]))
+    lo, hi = min(-12.0, center - 10), max(np.log(500.0), center + 8)
     bounded = prior["tau_kind"] == "bounded_uniform"
     if bounded:
         hi = np.log(prior["tau_scale"])
@@ -58,17 +69,33 @@ def batch_posteriors(model, datasets, prior, settings):
         var = 1 / precision
         linear = prior["mu_mean"] / prior["mu_sd"] ** 2 + (y[pending, None, :] / variance).sum(axis=-1)
         mean = var * linear
-        quadratic = prior["mu_mean"] ** 2 / prior["mu_sd"] ** 2 + (y[pending, None, :] ** 2 / variance).sum(axis=-1)
-        constant = -.5 * np.log(2 * np.pi * variance).sum(axis=-1) - .5 * np.log(2 * np.pi * prior["mu_sd"] ** 2)
+        quadratic = prior["mu_mean"] ** 2 / prior["mu_sd"] ** 2 + (y[pending, None, :] ** 2 / variance).sum(
+            axis=-1
+        )
+        constant = -0.5 * np.log(2 * np.pi * variance).sum(axis=-1) - 0.5 * np.log(
+            2 * np.pi * prior["mu_sd"] ** 2
+        )
         theta = np.column_stack([np.full(size, prior["mu_mean"]), np.exp(eta)])
-        log_prior = model.logprior(theta, prior) - stats.norm.logpdf(prior["mu_mean"], prior["mu_mean"], prior["mu_sd"]) + eta
-        kernel = log_prior + constant - .5 * quadratic + .5 * linear ** 2 / precision + .5 * np.log(2 * np.pi / precision)
+        log_prior = (
+            model.logprior(theta, prior)
+            - stats.norm.logpdf(prior["mu_mean"], prior["mu_mean"], prior["mu_sd"])
+            + eta
+        )
+        kernel = (
+            log_prior
+            + constant
+            - 0.5 * quadratic
+            + 0.5 * linear**2 / precision
+            + 0.5 * np.log(2 * np.pi / precision)
+        )
         log_norm = logsumexp(kernel + np.log(trapezoid_weights(eta)), axis=1)
         mass = np.exp(kernel + np.log(trapezoid_weights(eta)) - log_norm[:, None])
         remaining = []
         for row, idx in enumerate(pending):
             w, cm, cv = mass[row], mean[row], var[row]
-            summary = np.r_[w @ eta, w @ eta ** 2, w @ cm, w @ (cv + cm ** 2), weighted_quantile(eta, [.025, .5, .975], w)]
+            summary = np.r_[
+                w @ eta, w @ eta**2, w @ cm, w @ (cv + cm**2), weighted_quantile(eta, [0.025, 0.5, 0.975], w)
+            ]
             edge = max(float(w[:8].sum()), 0 if bounded else float(w[-8:].sum()))
             delta = np.inf if idx not in previous else float(np.max(abs(summary - previous[idx])))
             if edge < tail_tol and (delta < tolerance or expansion >= 1):
@@ -77,7 +104,17 @@ def batch_posteriors(model, datasets, prior, settings):
                 post.cache_quantiles = settings.get("school_cache_quantiles", True)
                 post.quantile_engine = settings.get("school_quantile_engine", "brentq")
                 post.y, post.s = y[idx], s[idx]
-                post.install_grid(eta.copy(), w.copy(), kernel[row].copy(), log_norm[row], cm.copy(), cv.copy(), edge, expansion, delta)
+                post.install_grid(
+                    eta.copy(),
+                    w.copy(),
+                    kernel[row].copy(),
+                    log_norm[row],
+                    cm.copy(),
+                    cv.copy(),
+                    edge,
+                    expansion,
+                    delta,
+                )
                 post.accuracy.update(numerical_engine="school_batched_v1", batch_rows=len(datasets))
                 output[idx] = post
             else:
@@ -87,9 +124,9 @@ def batch_posteriors(model, datasets, prior, settings):
             return output
         pending = np.array(remaining, dtype=int)
         width = hi - lo
-        lo -= .35 * width
+        lo -= 0.35 * width
         if not bounded:
-            hi += .35 * width
+            hi += 0.35 * width
     error = NumericalFailure("School batch has unconverged rows; no failed row is dropped")
     error.context = {"unconverged_batch_rows": pending.tolist()}
     raise error

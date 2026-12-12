@@ -10,7 +10,7 @@ from unittest.mock import patch
 from types import SimpleNamespace
 
 import numpy as np
-from priorlens import epss
+from priorlens import epss, run
 from priorlens.presets import locations, MODELS
 from priorlens.models.builtin import BuiltinModel
 
@@ -20,6 +20,22 @@ CUSTOM = ROOT/"examples/easy/regression"
 
 
 class EasyTests(unittest.TestCase):
+    def test_yaml_accepts_inline_data_and_relative_paths(self):
+        import yaml
+        from pandas.testing import assert_frame_equal
+
+        data = {"y": [1, 2, 3]}
+        options = dict(model="normal_known", candidates=[0, 1], reps=3, seed=42)
+        expected = epss(data, **options).drop(columns="cpu_seconds")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "analysis.yaml"
+            (path.parent / "data.json").write_text(json.dumps(data), encoding="utf-8")
+            for source in (data, "data.json"):
+                path.write_text(yaml.safe_dump(dict(options, data=source)), encoding="utf-8")
+                with self.subTest(source=source):
+                    assert_frame_equal(epss(config=path).drop(columns="cpu_seconds"), expected)
+                    assert_frame_equal(run(path).drop(columns="cpu_seconds"), expected)
+
     def test_lupus_is18_warning_is_not_a_hard_gate_waiver(self):
         from priorlens.inference.provider import importance_posterior, weight_diagnostics
         from priorlens.core import NumericalFailure

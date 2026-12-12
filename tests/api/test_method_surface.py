@@ -7,6 +7,24 @@ from priorlens.methods.registry import PRESETS, resolve_method
 
 
 class MethodSurfaceTests(unittest.TestCase):
+    def test_public_imports_load_numerical_backends_on_demand(self):
+        # Discovery itself imports backends. Check first use in a fresh interpreter.
+        script = """
+import sys
+import priorlens
+from priorlens import epss, run, validate
+
+assert set(priorlens.__all__) <= set(dir(priorlens))
+assert "priorlens.execution.compact" not in sys.modules
+assert "priorlens.inference.stan_posterior" not in sys.modules
+from priorlens import Coverage, PosteriorProvider, posterior
+from priorlens.matching.losses import Coverage as implementation
+assert Coverage is implementation
+assert PosteriorProvider is priorlens.PosteriorProvider
+assert posterior is priorlens.posterior
+"""
+        subprocess.run([sys.executable, "-c", script], check=True)
+
     def test_registry_has_only_paper_path_laws(self):
         self.assertEqual({(v["scheme"],v["tie"]) for v in PRESETS.values() if v["name"]=="jones"},
                          {("source_factorized","positive")})

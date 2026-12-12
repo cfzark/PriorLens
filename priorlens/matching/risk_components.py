@@ -4,13 +4,23 @@ These are project risk estimators, not claims of source-identical reproductions.
 Unresolved low-level calls retain the old ``legacy_plugin`` reference rule;
 public presets explicitly select ``baseline_posterior_mean``.
 """
+
 from dataclasses import dataclass, field
 
 import numpy as np
 
-from priorlens.core import Coordinate, TargetSpec, DefinitionError, InadmissiblePosterior, UncertifiedMoment, NumericalFailure, seed_for, digest, sampling_data
+from priorlens.core import (
+    Coordinate,
+    DefinitionError,
+    InadmissiblePosterior,
+    NumericalFailure,
+    TargetSpec,
+    UncertifiedMoment,
+    digest,
+    sampling_data,
+    seed_for,
+)
 from priorlens.matching.moments import check_target_moments, marginal_summary
-
 
 SAMPLING = {"bootstrap", "likelihood"}
 REFERENCE_RULES = {"baseline_posterior_mean", "legacy_plugin"}
@@ -36,7 +46,9 @@ def validate_risk_settings(method, model=None, target=None):
         raise DefinitionError("risk_coupling must be nested, shared_by_size, or independent")
     if method.get("risk_moments", "legacy_joint") not in {"marginal", "legacy_joint"}:
         raise DefinitionError("risk_moments must be marginal or legacy_joint")
-    if "risk_data_seed" in method and (type(method["risk_data_seed"]) is not int or not 0 <= method["risk_data_seed"] < 2**64):
+    if "risk_data_seed" in method and (
+        type(method["risk_data_seed"]) is not int or not 0 <= method["risk_data_seed"] < 2**64
+    ):
         raise DefinitionError("risk_data_seed must be an unsigned 64-bit integer")
     if sampling_for(method) not in SAMPLING:
         raise DefinitionError("Risk sampling must be bootstrap or likelihood (not posterior predictive)")
@@ -44,22 +56,37 @@ def validate_risk_settings(method, model=None, target=None):
         raise DefinitionError("Unknown risk reference_rule")
     if method.get("risk", "posterior_mse") not in RISK_METRICS:
         raise DefinitionError("Unknown risk metric")
-    for key, dimension in (("theta_star", getattr(model, "dimension", None)),
-                           ("target_reference", getattr(target, "dimension", None))):
+    for key, dimension in (
+        ("theta_star", getattr(model, "dimension", None)),
+        ("target_reference", getattr(target, "dimension", None)),
+    ):
         if key in method:
             value = np.asarray(method[key], dtype=float)
-            if value.ndim != 1 or not len(value) or not np.all(np.isfinite(value)) or (dimension is not None and len(value) != dimension):
+            if (
+                value.ndim != 1
+                or not len(value)
+                or not np.all(np.isfinite(value))
+                or (dimension is not None and len(value) != dimension)
+            ):
                 raise DefinitionError(f"{key} must be a finite vector with the declared dimension")
     if model is not None:
         if "theta_star" in method:
             validate_theta(model, method["theta_star"])
         needs_theta = sampling_for(method) == "likelihood" or "target_reference" not in method
-        if method.get("reference_rule", "legacy_plugin") == "legacy_plugin" and needs_theta and model.dimension > 1 and "theta_star" not in method:
+        if (
+            method.get("reference_rule", "legacy_plugin") == "legacy_plugin"
+            and needs_theta
+            and model.dimension > 1
+            and "theta_star" not in method
+        ):
             raise DefinitionError("legacy_plugin requires explicit theta_star for multivariate models")
     if target is not None and target.focal_unit_id:
         from priorlens.matching.focal import PROTOCOL
+
         if model is None or model.name != "eight_schools" or method.get("focal_protocol") != PROTOCOL:
-            raise DefinitionError("Focal-school risk requires explicit focal_protocol: fixed_observed_anchor_v1")
+            raise DefinitionError(
+                "Focal-school risk requires explicit focal_protocol: fixed_observed_anchor_v1"
+            )
 
 
 def validate_theta(model, theta):
@@ -67,9 +94,11 @@ def validate_theta(model, theta):
     theta = np.asarray(theta, dtype=float)
     if theta.shape != (model.dimension,) or not np.all(np.isfinite(theta)):
         raise DefinitionError("theta_star must be a finite vector in model.variables order")
-    invalid = ((model.name == "nig" and theta[-1] <= 0)
-               or (model.name in {"poisson_gamma", "eight_schools"} and theta[-1] < 0)
-               or (model.name == "beta_binomial" and not 0 <= theta[0] <= 1))
+    invalid = (
+        (model.name == "nig" and theta[-1] <= 0)
+        or (model.name in {"poisson_gamma", "eight_schools"} and theta[-1] < 0)
+        or (model.name == "beta_binomial" and not 0 <= theta[0] <= 1)
+    )
     if invalid:
         raise DefinitionError("theta_star is outside the model's natural parameter domain")
     if hasattr(model, "validate_risk_theta"):
@@ -88,7 +117,11 @@ def resolve_reference(model, data, base, target, method, provider, seed):
     rule = method.get("reference_rule", "legacy_plugin")
     draws = method.get("posterior_draws", 1024)
     posterior = None
-    reference_seed = method.get("risk_data_seed", seed) if method.get("risk_coupling") in {"nested", "shared_by_size"} else seed
+    reference_seed = (
+        method.get("risk_data_seed", seed)
+        if method.get("risk_coupling") in {"nested", "shared_by_size"}
+        else seed
+    )
 
     def marginal_means(coordinates):
         nonlocal posterior
@@ -99,7 +132,11 @@ def resolve_reference(model, data, base, target, method, provider, seed):
             posterior = provider.fit(data, base, seed_for(reference_seed, "risk_reference_fit"))
         means = []
         for coordinate in coordinates:
-            scalar = TargetSpec("risk_reference_" + coordinate.variable, (coordinate,), target.focal_unit_id if coordinate.variable.startswith("theta[") else None)
+            scalar = TargetSpec(
+                "risk_reference_" + coordinate.variable,
+                (coordinate,),
+                target.focal_unit_id if coordinate.variable.startswith("theta[") else None,
+            )
             target_seed = seed_for(reference_seed, "risk_reference_target", coordinate.variable)
             if method.get("risk_moments", "legacy_joint") == "marginal":
                 mean, _, _ = marginal_summary(posterior, scalar, 1, draws, target_seed)
@@ -113,7 +150,9 @@ def resolve_reference(model, data, base, target, method, provider, seed):
 
     theta = method.get("theta_star")
     theta_source = "explicit" if theta is not None else None
-    need_theta = sampling_for(method) == "likelihood" or (rule == "legacy_plugin" and "target_reference" not in method)
+    need_theta = sampling_for(method) == "likelihood" or (
+        rule == "legacy_plugin" and "target_reference" not in method
+    )
     if theta is None and need_theta:
         if rule == "baseline_posterior_mean":
             theta = marginal_means([Coordinate(v) for v in model.variables])
@@ -136,18 +175,30 @@ def resolve_reference(model, data, base, target, method, provider, seed):
         try:
             reference = target.values({v: np.array([theta[i]]) for i, v in enumerate(model.variables)})[0]
         except KeyError as error:
-            raise DefinitionError("Derived target with legacy_plugin requires explicit target_reference") from error
+            raise DefinitionError(
+                "Derived target with legacy_plugin requires explicit target_reference"
+            ) from error
         reference_source = "transform_of_plugin"
     if not np.all(np.isfinite(reference)):
         raise NumericalFailure("Risk target reference is nonfinite")
-    return theta, reference, {"reference_rule": rule, "target_reference": reference.tolist(),
-        "target_reference_source": reference_source, "theta_star": None if theta is None else theta.tolist(),
-        "theta_star_source": theta_source, "theta_used_for_sampling": sampling_for(method) == "likelihood"}
+    return (
+        theta,
+        reference,
+        {
+            "reference_rule": rule,
+            "target_reference": reference.tolist(),
+            "target_reference_source": reference_source,
+            "theta_star": None if theta is None else theta.tolist(),
+            "theta_star_source": theta_source,
+            "theta_used_for_sampling": sampling_for(method) == "likelihood",
+        },
+    )
 
 
 @dataclass
 class RiskSampler:
     """Generate pseudo-datasets from observed rows or a fixed likelihood parameter."""
+
     model: object
     data: dict
     sampling: str
@@ -162,8 +213,12 @@ class RiskSampler:
         """Draw one dataset of the requested size under the configured sampling law."""
         if self.invalid_policy == "error":
             return self._draw(count, rng)
-        if (self.invalid_policy != "redraw_baseline_proper" or self.model.name != "nig"
-                or self.sampling != "bootstrap" or self.admissibility_prior is None):
+        if (
+            self.invalid_policy != "redraw_baseline_proper"
+            or self.model.name != "nig"
+            or self.sampling != "bootstrap"
+            or self.admissibility_prior is None
+        ):
             raise DefinitionError("Invalid conditional bootstrap contract")
         if count < 2 or np.ptp(self.data["y"]) == 0:
             raise InadmissiblePosterior("No proper Jeffreys bootstrap candidate is attainable")
@@ -182,14 +237,22 @@ class RiskSampler:
 
     def diagnostics(self):
         """Report the conditional bootstrap policy and recorded sampling counts."""
-        return {"policy": self.invalid_policy,
-                "data_law": "conditional_on_baseline_posterior_proper" if self.invalid_policy != "error" else "unconditional",
-                "admissibility_prior": self.admissibility_prior,
-                "counts_by_size": self.counts, "max_redraws": self.max_redraws}
+        return {
+            "policy": self.invalid_policy,
+            "data_law": (
+                "conditional_on_baseline_posterior_proper"
+                if self.invalid_policy != "error"
+                else "unconditional"
+            ),
+            "admissibility_prior": self.admissibility_prior,
+            "counts_by_size": self.counts,
+            "max_redraws": self.max_redraws,
+        }
 
     def _draw(self, count, rng):
         if self.focal_unit_id:
             from priorlens.matching.focal import FocalAnchor
+
             anchor = FocalAnchor(self.model, self.data, self.focal_unit_id)
             if count < 1:
                 raise DefinitionError("Focal risk must retain its one anchor")
@@ -219,6 +282,7 @@ class RiskDatasetBank:
     For a fixed nested design, increasing B preserves the existing paths. Planning
     supplies a data seed independent of prior-grid cells and method identifiers.
     """
+
     def __init__(self, sampler, seed, nested_sizes=None, *, path_gate=None):
         self.path_gate = path_gate
         self.sizes = None if nested_sizes is None else tuple(sorted(set(map(int, nested_sizes))))
@@ -228,13 +292,32 @@ class RiskDatasetBank:
         signature = getattr(sampler.model, "sampling_signature", None)
         options = signature() if callable(signature) else getattr(sampler.model, "options", None)
         if options is None:
-            raise DefinitionError("Shared risk data requires model.options or sampling_signature() covering all simulation settings")
-        self.law = digest({"model": sampler.model.name, "options": options,
-            "data": sampling_data(sampler.data), "sampling": sampler.sampling,
-            "theta": sampler.theta if sampler.sampling == "likelihood" else None,
-            **({"focal_unit_id": sampler.focal_unit_id, "protocol": "fixed_observed_anchor_v1"} if sampler.focal_unit_id else {}),
-            **({"invalid_policy": sampler.invalid_policy, "admissibility_prior": sampler.admissibility_prior,
-                "max_redraws": sampler.max_redraws} if sampler.invalid_policy != "error" else {})})
+            raise DefinitionError(
+                "Shared risk data requires model.options or sampling_signature() covering all simulation settings"
+            )
+        self.law = digest(
+            {
+                "model": sampler.model.name,
+                "options": options,
+                "data": sampling_data(sampler.data),
+                "sampling": sampler.sampling,
+                "theta": sampler.theta if sampler.sampling == "likelihood" else None,
+                **(
+                    {"focal_unit_id": sampler.focal_unit_id, "protocol": "fixed_observed_anchor_v1"}
+                    if sampler.focal_unit_id
+                    else {}
+                ),
+                **(
+                    {
+                        "invalid_policy": sampler.invalid_policy,
+                        "admissibility_prior": sampler.admissibility_prior,
+                        "max_redraws": sampler.max_redraws,
+                    }
+                    if sampler.invalid_policy != "error"
+                    else {}
+                ),
+            }
+        )
 
         if self.sizes is not None:
             self.law = digest([self.law, "nested_v1", self.sizes[0], self.sizes[-1]])
@@ -244,8 +327,10 @@ class RiskDatasetBank:
         s = self.sampler
         rng = np.random.default_rng(seed_for(self.seed, "risk_nested_v1", self.law, int(b)))
         if self.path_gate is not None:
-            return self.path_gate(b, lambda:s._draw(hi,rng), lambda full,k:s.model.subset(full,np.arange(k)))
-        for attempt in range(s.max_redraws+1):
+            return self.path_gate(
+                b, lambda: s._draw(hi, rng), lambda full, k: s.model.subset(full, np.arange(k))
+            )
+        for attempt in range(s.max_redraws + 1):
             full = s._draw(hi, rng)
             if s.invalid_policy == "error":
                 return full
@@ -282,8 +367,12 @@ class RiskDatasetBank:
 
     def checksums(self):
         """Fingerprint generated datasets by sample size for paired-run comparisons."""
-        return {str(count): digest([sampling_data(self.cache[(count, b)]) for c, b in sorted(self.cache) if c == count])
-                for count in sorted({c for c, b in self.cache})}
+        return {
+            str(count): digest(
+                [sampling_data(self.cache[(count, b)]) for c, b in sorted(self.cache) if c == count]
+            )
+            for count in sorted({c for c, b in self.cache})
+        }
 
 
 def validate_risk_moments(model, data, info, base, target, method, grid):
@@ -297,7 +386,9 @@ def validate_risk_moments(model, data, info, base, target, method, grid):
             check_target_moments(model, data, base, target, 1)
         if sampling_for(method) == "likelihood" and "theta_star" not in method:
             for variable in model.variables:
-                check_target_moments(model, data, base, TargetSpec("plugin_reference", (Coordinate(variable),)), 1)
+                check_target_moments(
+                    model, data, base, TargetSpec("plugin_reference", (Coordinate(variable),)), 1
+                )
     order = 1 if method.get("risk", "posterior_mse") == "squared_mean" else 2
     n = len(data["y"])
     fixed, candidate = (info, base) if method["name"] == "reimherr" else (base, info)
@@ -309,5 +400,9 @@ def validate_risk_moments(model, data, info, base, target, method, grid):
         try:
             check_target_moments(model, data, candidate, target, order, sample_size=count)
         except DefinitionError as error:
-            error.context = {**getattr(error, "context", {}), "m": int(m), "stage": "risk_candidate_moment_preflight"}
+            error.context = {
+                **getattr(error, "context", {}),
+                "m": int(m),
+                "stage": "risk_candidate_moment_preflight",
+            }
             raise

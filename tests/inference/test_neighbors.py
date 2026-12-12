@@ -60,7 +60,7 @@ class NearestNeighborMatching(unittest.TestCase):
 
     def test_same_prefix_kl_against_conjugate_oracle(self):
         from priorlens.inference.provider import PosteriorProvider
-        from priorlens.methods import lin_kl
+        from priorlens.methods import lin
         from priorlens.models.builtin import BuiltinModel
         from priorlens.presets import compact_target
         model=BuiltinModel("normal_known")
@@ -70,11 +70,11 @@ class NearestNeighborMatching(unittest.TestCase):
         info=dict(family="normal",mean=.5,sd=.7)
         t=compact_target("mu",model.name)
         grid=np.array([-1,0,1])
-        bank=lin_kl.neighbor_bank(provider,data,base,t,2,42,9000,8)
+        bank=lin.neighbor_bank(provider,data,base,t,2,42,9000,8)
         curves=[]
-        lin_kl.neighbor_cell(provider,bank,info,t,grid,42,9000,"select_then_average",
+        lin.neighbor_cell(provider,bank,info,t,grid,42,9000,"select_then_average",
                              lambda g,l,s: curves.append(l))
-        p=lin_kl.posterior(model,base,6,sum(data["y"]))
+        p=lin.posterior(model,base,6,sum(data["y"]))
         totals=np.array([np.cumsum(d["y"]) for d in bank[1]])
-        oracle=lin_kl.loss_bank(model,info,p,totals,grid,n=len(data["y"]))
+        oracle=lin.loss_bank(model,info,p,totals,grid,n=len(data["y"]))
         np.testing.assert_allclose(curves[0],oracle,atol=.09,rtol=.07)

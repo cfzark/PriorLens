@@ -1,10 +1,12 @@
 """Posterior comparisons, CP objectives and posterior risks."""
+
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from collections import OrderedDict
+from dataclasses import dataclass, field
+
 import numpy as np
-from scipy import stats, integrate
+from scipy import integrate, stats
 from scipy.special import digamma, gammaln
 
 from priorlens.core import DefinitionError, NumericalFailure, weighted_quantile
@@ -34,7 +36,11 @@ class Wasserstein:
         if self.integration_rule not in {"quantile", "empirical_sort"}:
             raise DefinitionError("Unknown Wasserstein integration rule")
         empirical = self.integration_rule == "empirical_sort"
-        if empirical and (len(p.values) != len(q.values) or not np.allclose(p.weights, 1/len(p.values)) or not np.allclose(q.weights, 1/len(q.values))):
+        if empirical and (
+            len(p.values) != len(q.values)
+            or not np.allclose(p.weights, 1 / len(p.values))
+            or not np.allclose(q.weights, 1 / len(q.values))
+        ):
             raise DefinitionError("empirical_sort requires equal-size, uniformly weighted posterior samples")
         if self.order not in (1, 2):
             raise DefinitionError("Wasserstein order must be 1 or 2")
@@ -42,15 +48,27 @@ class Wasserstein:
             raise NumericalFailure("Requested Wasserstein comparison lacks verified finite moments")
         if p.values.shape[1] == 1:
             if empirical:
-                value = float(np.mean(np.abs(np.sort(p.values[:,0])-np.sort(q.values[:,0]))**self.order)**(1/self.order))
+                value = float(
+                    np.mean(np.abs(np.sort(p.values[:, 0]) - np.sort(q.values[:, 0])) ** self.order)
+                    ** (1 / self.order)
+                )
             elif p.family == q.family == "norm" and self.order == 2:
-                value = float(np.sqrt((p.mean[0] - q.mean[0]) ** 2 + (np.sqrt(p.covariance[0, 0]) - np.sqrt(q.covariance[0, 0])) ** 2))
+                value = float(
+                    np.sqrt(
+                        (p.mean[0] - q.mean[0]) ** 2
+                        + (np.sqrt(p.covariance[0, 0]) - np.sqrt(q.covariance[0, 0])) ** 2
+                    )
+                )
             elif p.ppf and q.ppf:
                 u = np.linspace(1e-6, 1 - 1e-6, self.grid_size)
-                value = float(np.trapezoid(np.abs(p.quantile(u) - q.quantile(u)) ** self.order, u) ** (1 / self.order))
+                value = float(
+                    np.trapezoid(np.abs(p.quantile(u) - q.quantile(u)) ** self.order, u) ** (1 / self.order)
+                )
             else:
-                u = (np.arange(256) + .5) / 256
-                value = float(np.mean(np.abs(p.quantile(u) - q.quantile(u)) ** self.order) ** (1 / self.order))
+                u = (np.arange(256) + 0.5) / 256
+                value = float(
+                    np.mean(np.abs(p.quantile(u) - q.quantile(u)) ** self.order) ** (1 / self.order)
+                )
         else:
             rule = self.projection_rule
             if rule == "auto":
@@ -60,18 +78,20 @@ class Wasserstein:
                 directions /= np.linalg.norm(directions, axis=1, keepdims=True)
             else:
                 if dimension != 2:
-                    raise DefinitionError("Planar projection angles require a 2D target; use random directions")
-                offset = .5 if rule == "nig" else 0.
+                    raise DefinitionError(
+                        "Planar projection angles require a 2D target; use random directions"
+                    )
+                offset = 0.5 if rule == "nig" else 0.0
                 angles = (np.arange(self.projections) + offset) * np.pi / self.projections
                 directions = np.column_stack([np.cos(angles), np.sin(angles)])
-            u = (np.arange(256) + .5) / 256
+            u = (np.arange(256) + 0.5) / 256
             values = []
             for d in directions:
                 a = np.sort(p.values @ d) if empirical else weighted_quantile(p.values @ d, u, p.weights)
                 b = np.sort(q.values @ d) if empirical else weighted_quantile(q.values @ d, u, q.weights)
                 values.append(np.mean(np.abs(a - b) ** self.order))
             value = float(np.mean(values) ** (1 / self.order))
-        return {"loss": value ** 2 if self.squared else value}
+        return {"loss": value**2 if self.squared else value}
 
 
 def density(measure, engine, normalized=False):
@@ -84,7 +104,9 @@ def density(measure, engine, normalized=False):
     if engine == "exact_density":
         function = measure.logpdf if normalized else (measure.logpdf or measure.log_kernel)
         if function is None:
-            raise DefinitionError("Target marginal/joint normalized density is unavailable; choose a declared KDE variant")
+            raise DefinitionError(
+                "Target marginal/joint normalized density is unavailable; choose a declared KDE variant"
+            )
         return function
     if engine != "kde":
         raise DefinitionError(f"Unknown density engine {engine}")
@@ -92,7 +114,7 @@ def density(measure, engine, normalized=False):
     return lambda x: kde.logpdf(np.asarray(x).reshape(-1, measure.values.shape[1]).T)
 
 
-def coverage_terms(cp1, cp2, nominal=.95, family="historical", gap_weight=1., cap_nominal=False):
+def coverage_terms(cp1, cp2, nominal=0.95, family="historical", gap_weight=1.0, cap_nominal=False):
     """Score reciprocal coverage without choosing a sample size.
 
     Parameters
@@ -139,11 +161,19 @@ def coverage_terms(cp1, cp2, nominal=.95, family="historical", gap_weight=1., ca
     if cap_nominal:
         a, b = np.minimum(a, nominal), np.minimum(b, nominal)
     gap = (a - b) ** 2
-    coverage = ((np.minimum(a, b) - nominal) ** 2 if family == "historical"
-                else (a - nominal) ** 2 + (b - nominal) ** 2)
-    return {"loss": gap_weight * gap + coverage, "gap": gap,
-            "term_gap": gap_weight * gap, "term_coverage": coverage,
-            "cp1_used": a, "cp2_used": b}
+    coverage = (
+        (np.minimum(a, b) - nominal) ** 2
+        if family == "historical"
+        else (a - nominal) ** 2 + (b - nominal) ** 2
+    )
+    return {
+        "loss": gap_weight * gap + coverage,
+        "gap": gap,
+        "term_gap": gap_weight * gap,
+        "term_coverage": coverage,
+        "cp1_used": a,
+        "cp2_used": b,
+    }
 
 
 @dataclass(frozen=True)
@@ -155,9 +185,9 @@ class Coverage:
     comparison; deletion paths and signed selection are handled separately.
     """
 
-    alphas: tuple = (.05,)
+    alphas: tuple = (0.05,)
     region: str = "equal_tail"
-    gap_weight: float = 1.
+    gap_weight: float = 1.0
     alpha_weights: tuple | None = None
     quantile_rule: str = "weighted_cdf"
     loss_family: str = "historical"
@@ -174,13 +204,16 @@ class Coverage:
             raise DefinitionError("Unknown coverage quantile rule")
         if self.region == "pdf_hdr" and self.quantile_rule != "weighted_cdf":
             raise DefinitionError("pdf_hdr uses weighted density ranks, not numpy_linear interpolation")
+
         def quantile(values, probabilities, weights):
             if self.quantile_rule == "numpy_linear":
-                if not np.allclose(weights, 1/len(weights)):
+                if not np.allclose(weights, 1 / len(weights)):
                     raise DefinitionError("numpy_linear requires uniformly weighted empirical samples")
                 return np.quantile(values, probabilities)
             return weighted_quantile(values, probabilities, weights)
+
         cp1, cp2, region_diagnostics = [], [], []
+
         def prepare(measure):
             key = id(measure)
             if self.cache_prepared and key in self._prepared:
@@ -194,15 +227,21 @@ class Coverage:
                     raise DefinitionError("alpha must lie in (0,1)")
                 if self.region == "central":
                     from priorlens.matching.regions import central_region
+
                     result.append(central_region(measure, alpha, self.quantile_rule))
                 elif self.region == "pdf_hdr":
                     from priorlens.matching.density_hdr import density_hdr_region
+
                     result.append(density_hdr_region(measure, alpha))
                 elif self.region == "equal_tail":
                     if measure.values.shape[1] != 1:
                         raise DefinitionError("Equal-tail CP is scalar")
                     probabilities = [alpha / 2, 1 - alpha / 2]
-                    result.append(measure.quantile(probabilities) if measure.ppf or self.quantile_rule == "weighted_cdf" else quantile(measure.values[:, 0], probabilities, measure.weights))
+                    result.append(
+                        measure.quantile(probabilities)
+                        if measure.ppf or self.quantile_rule == "weighted_cdf"
+                        else quantile(measure.values[:, 0], probabilities, measure.weights)
+                    )
                 else:
                     result.append((rank, quantile(rank(measure.values), [alpha], measure.weights)[0]))
             if self.cache_prepared:
@@ -212,6 +251,7 @@ class Coverage:
                 while len(self._prepared) > 16:
                     self._prepared.popitem(last=False)
             return result
+
         pp, qq = prepare(p), prepare(q)
         for i, alpha in enumerate(self.alphas):
             if not 0 < alpha < 1:
@@ -220,7 +260,9 @@ class Coverage:
                 rp, rq = pp[i], qq[i]
                 cp1.append(rq.mass(p))
                 cp2.append(rp.mass(q))
-                region_diagnostics.append({"alpha": float(alpha), "p": rp.diagnostics(), "q": rq.diagnostics()})
+                region_diagnostics.append(
+                    {"alpha": float(alpha), "p": rp.diagnostics(), "q": rq.diagnostics()}
+                )
             elif self.region == "equal_tail":
                 if p.values.shape[1] != 1:
                     raise DefinitionError("Equal-tail CP is scalar; choose an explicit joint HDR engine")
@@ -242,17 +284,23 @@ class Coverage:
         if w.shape != cp1.shape or np.any(w < 0) or w.sum() <= 0:
             raise DefinitionError("Invalid alpha weights")
         w = w / w.sum()
-        result = {"loss": float(w @ terms["loss"]),
-                "cp1": cp1.tolist(), "cp2": cp2.tolist(), "gap": float(w @ gaps),
-                "cp1_used": terms["cp1_used"].tolist(), "cp2_used": terms["cp2_used"].tolist(),
-                "term_gap": float(w @ terms["term_gap"]), "term_coverage": float(w @ terms["term_coverage"]),
-                "adequacy": float(np.max(np.maximum(np.abs(cp1 - nominal), np.abs(cp2 - nominal))))}
+        result = {
+            "loss": float(w @ terms["loss"]),
+            "cp1": cp1.tolist(),
+            "cp2": cp2.tolist(),
+            "gap": float(w @ gaps),
+            "cp1_used": terms["cp1_used"].tolist(),
+            "cp2_used": terms["cp2_used"].tolist(),
+            "term_gap": float(w @ terms["term_gap"]),
+            "term_coverage": float(w @ terms["term_coverage"]),
+            "adequacy": float(np.max(np.maximum(np.abs(cp1 - nominal), np.abs(cp2 - nominal)))),
+        }
         if self.region in {"central", "pdf_hdr"}:
             result["region_diagnostics"] = region_diagnostics
         return result
 
 
-def kl(p, q, truncated=False, alpha=.05, density_engine="exact_density"):
+def kl(p, q, truncated=False, alpha=0.05, density_engine="exact_density"):
     """Compute KL(P || Q) in common target coordinates.
 
     Use a closed form for supported like-family pairs. Otherwise integrate
@@ -266,20 +314,51 @@ def kl(p, q, truncated=False, alpha=.05, density_engine="exact_density"):
     if not truncated and p.family == q.family and p.family in {"norm", "gamma", "beta"}:
         a, b = p.parameters["rv"], q.parameters["rv"]
         if p.family == "norm":
-            return float(np.log(np.sqrt(q.covariance[0, 0] / p.covariance[0, 0])) + (p.covariance[0, 0] + (p.mean[0] - q.mean[0]) ** 2) / (2 * q.covariance[0, 0]) - .5)
+            return float(
+                np.log(np.sqrt(q.covariance[0, 0] / p.covariance[0, 0]))
+                + (p.covariance[0, 0] + (p.mean[0] - q.mean[0]) ** 2) / (2 * q.covariance[0, 0])
+                - 0.5
+            )
         if p.parameters["coordinate"] != q.parameters["coordinate"]:
             raise DefinitionError("Exact KL requires common target coordinates")
         if p.family == "gamma":
             a1, a2 = a.args[0], b.args[0]
             b1, b2 = 1 / a.kwds.get("scale", 1), 1 / b.kwds.get("scale", 1)
-            return float(a2 * np.log(b1 / b2) - gammaln(a1) + gammaln(a2) + (a1 - a2) * digamma(a1) + a1 * (b2 / b1 - 1))
+            return float(
+                a2 * np.log(b1 / b2)
+                - gammaln(a1)
+                + gammaln(a2)
+                + (a1 - a2) * digamma(a1)
+                + a1 * (b2 / b1 - 1)
+            )
         a1, b1 = a.args
         a2, b2 = b.args
-        return float(gammaln(a2) + gammaln(b2) - gammaln(a2 + b2) - gammaln(a1) - gammaln(b1) + gammaln(a1 + b1) + (a1 - a2)*digamma(a1) + (b1-b2)*digamma(b1) - (a1+b1-a2-b2)*digamma(a1+b1))
+        return float(
+            gammaln(a2)
+            + gammaln(b2)
+            - gammaln(a2 + b2)
+            - gammaln(a1)
+            - gammaln(b1)
+            + gammaln(a1 + b1)
+            + (a1 - a2) * digamma(a1)
+            + (b1 - b2) * digamma(b1)
+            - (a1 + b1 - a2 - b2) * digamma(a1 + b1)
+        )
     if not truncated and p.family == q.family == "nig":
         a, b = p.parameters, q.parameters
-        value = gammaln(b["kappa"]) - gammaln(a["kappa"]) + b["kappa"] * np.log(a["eta"] / b["eta"]) + (a["kappa"] - b["kappa"]) * digamma(a["kappa"]) + a["kappa"] * (b["eta"] - a["eta"]) / a["eta"]
-        value += .5 * (np.log(a["lambda"] / b["lambda"]) + b["lambda"] / a["lambda"] - 1 + (a["mu"] - b["mu"]) ** 2 * b["lambda"] * a["kappa"] / a["eta"])
+        value = (
+            gammaln(b["kappa"])
+            - gammaln(a["kappa"])
+            + b["kappa"] * np.log(a["eta"] / b["eta"])
+            + (a["kappa"] - b["kappa"]) * digamma(a["kappa"])
+            + a["kappa"] * (b["eta"] - a["eta"]) / a["eta"]
+        )
+        value += 0.5 * (
+            np.log(a["lambda"] / b["lambda"])
+            + b["lambda"] / a["lambda"]
+            - 1
+            + (a["mu"] - b["mu"]) ** 2 * b["lambda"] * a["kappa"] / a["eta"]
+        )
         return float(value)
     # HDR membership only needs a kernel. KL (including conditional/TKL) needs
     # normalized densities because pa/qa below are normalized probability masses.
@@ -290,9 +369,11 @@ def kl(p, q, truncated=False, alpha=.05, density_engine="exact_density"):
         c = p.parameters.get("coordinate")
         if rv is not None and c is not None:
             lo, hi = rv.support()
+
             def f(x):
                 z = np.array([[c.forward(x)]])
                 return float(np.exp(rv.logpdf(x)) * (lp(z)[0] - lq(z)[0]))
+
             return float(integrate.quad(f, lo, hi, epsabs=1e-9, epsrel=1e-7, limit=200)[0])
     diff = lp(p.values) - lq(p.values)
     if not truncated:

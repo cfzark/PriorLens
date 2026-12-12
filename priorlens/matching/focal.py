@@ -1,10 +1,10 @@
 """Fixed observed focal-school anchor; only auxiliary schools may change."""
+
 from dataclasses import dataclass
 
 import numpy as np
 
 from priorlens.core import DefinitionError, digest
-
 
 PROTOCOL = "fixed_observed_anchor_v1"
 
@@ -12,6 +12,7 @@ PROTOCOL = "fixed_observed_anchor_v1"
 @dataclass
 class FocalAnchor:
     """Keep one identified school's observed estimate and error in every comparison."""
+
     model: object
     data: dict
     unit_id: str
@@ -41,18 +42,27 @@ class FocalAnchor:
 
     def audit(self):
         """Record the anchor and the definition of an auxiliary-school EPSS unit."""
-        return {"protocol": PROTOCOL, "focal_unit_id": self.unit_id,
-                "anchor_y": self.anchor["y"][0], "anchor_s": self.anchor["s"][0],
-                "anchor_hash": digest(self.anchor), "observed_auxiliary_count": len(self.pool),
-                "unit": "auxiliary_school", "total_size_rule": "1 + auxiliary_count"}
+        return {
+            "protocol": PROTOCOL,
+            "focal_unit_id": self.unit_id,
+            "anchor_y": self.anchor["y"][0],
+            "anchor_s": self.anchor["s"][0],
+            "anchor_hash": digest(self.anchor),
+            "observed_auxiliary_count": len(self.pool),
+            "unit": "auxiliary_school",
+            "total_size_rule": "1 + auxiliary_count",
+        }
 
 
 def validate_focal(model, data, target, method):
     """Return the observed anchor for a school-specific marginal, otherwise None."""
     if not target.focal_unit_id:
         return None
-    if (target.dimension != 1 or not target.coordinates[0].variable.startswith("theta[")
-            or method.get("focal_protocol", PROTOCOL) != PROTOCOL):
+    if (
+        target.dimension != 1
+        or not target.coordinates[0].variable.startswith("theta[")
+        or method.get("focal_protocol", PROTOCOL) != PROTOCOL
+    ):
         raise DefinitionError("Use a theta[j] marginal and fixed_observed_anchor_v1")
     model.validate_target(target, data)
     return FocalAnchor(model, data, target.focal_unit_id)

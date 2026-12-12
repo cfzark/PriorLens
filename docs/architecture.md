@@ -7,7 +7,7 @@ research checkout. The advanced public entry points (`run`, `validate`,
 
 | Where to look inside `priorlens/` | What it owns |
 |---|---|
-| [easy.py](../priorlens/easy.py), [presets.py](../priorlens/presets.py), [api.py](../priorlens/api.py), [cli.py](../priorlens/cli.py) | User arguments, defaults, Python and command-line entry points |
+| [presets.py](../priorlens/presets.py), [api.py](../priorlens/api.py), [cli.py](../priorlens/cli.py) | User arguments, defaults, Python and command-line entry points |
 | [core.py](../priorlens/core.py), [models/](../priorlens/models/) | Target coordinates, errors, seeds, model likelihoods and priors |
 | [inference/](../priorlens/inference/) | Fit a posterior: quadrature, importance sampling, Stan resources and model-specific acceleration |
 | [matching/](../priorlens/matching/) | Construct pseudo-data paths and credible regions, compute discrepancies, apply selection and tie rules |
@@ -16,10 +16,11 @@ research checkout. The advanced public entry points (`run`, `validate`,
 
 ## Trace one compact analysis
 
-1. [`epss`](../priorlens/easy.py) merges explicit arguments with the compact YAML. [Setup](../priorlens/execution/compact_setup.py) resolves the model, targets, prior grid and numerical controls. [Baseline support](../priorlens/models/baseline_support.py) resolves any automatic bounds once, not per subset.
-2. [The compact runner](../priorlens/execution/compact.py) sets up each method. [Path preparation](../priorlens/execution/compact_paths.py) handles CP deletion and nested moment admissibility across the full prior grid. Jones and Lin build predictive banks; these are not deletion paths.
-3. A [posterior provider](../priorlens/inference/provider.py) or model-specific backend fits the required posteriors. Methods project them to their targets and score candidates. Comparing a marginal and a joint target does not inherently require two posterior fits.
-4. Each method selects before or after aggregation according to its definition. [Detail writers](../priorlens/execution/details.py) archive the comparisons. The runner returns a DataFrame and, when requested, saves it with resolved settings.
+1. [`epss` and `run`](../priorlens/api.py) share the compact YAML reader. Explicit arguments override the file. Numerical backends load on demand.
+2. [`resolve_request`](../priorlens/execution/compact_setup.py) builds an analysis plan with the targets, full prior grid, budgets and seeds. [Baseline support](../priorlens/models/baseline_support.py) resolves automatic bounds once for that grid.
+3. [`_run_cells`](../priorlens/execution/compact.py) chooses local or parallel execution. Each worker sees the full grid. Each `_MethodRun` prepares its candidates and [paths](../priorlens/execution/compact_paths.py) before visiting individual prior locations.
+4. `evaluate_cell` calls the selected method for one location. The [posterior provider](../priorlens/inference/provider.py) can reuse a fit across targets. Each method determines when to aggregate and how to [break ties](../priorlens/matching/selection.py).
+5. `_collect_results` builds rows in target order. [Detail writers](../priorlens/execution/details.py) archive paths and candidates when requested. The main process returns a DataFrame and saves it with the resolved settings if an output directory was supplied.
 
 ## Where does a scientific change belong?
 
@@ -29,7 +30,7 @@ research checkout. The advanced public entry points (`run`, `validate`,
 | CP matching | [Compact deletion](../priorlens/methods/coverage.py) owns signs and paired subsets. Region estimators supply reciprocal probabilities; [`coverage_terms`](../priorlens/matching/losses.py) turns them into a loss. |
 | Jones augmentation or Wasserstein geometry | [Jones entry](../priorlens/methods/wasserstein.py), [two-arm evaluation](../priorlens/matching/bidirectional.py), [distances](../priorlens/matching/losses.py) |
 | Moment risk and reduction | [Moment method](../priorlens/methods/moment.py) and [risk components](../priorlens/matching/risk_components.py). Both entries use `risk_aggregation`: median for the logistic preset, mean otherwise. Set it explicitly to override. |
-| Lin or Clarke KL | [Lin](../priorlens/methods/lin_kl.py) and [Clarke](../priorlens/methods/clarke_exact.py) own different comparison experiments. Their numerical KL uses [one kNN implementation](../priorlens/matching/neighbors.py); its HDR estimator is not a KL loss. |
+| Lin or Clarke KL | [Lin](../priorlens/methods/lin.py) and [Clarke](../priorlens/methods/clarke.py) own different comparison experiments. Their numerical KL uses [one kNN implementation](../priorlens/matching/neighbors.py); its HDR estimator is not a KL loss. |
 | Morita curvature | [Method and custom block calculation](../priorlens/methods/curvature.py), [model-specific formulas](../priorlens/methods/morita_presets.py) |
 
 The advanced [registry](../priorlens/methods/registry.py) validates and dispatches manifest presets; it is not a second implementation of moment or Clarke matching. Advanced runs fingerprint the implementation: start a fresh output directory when the installed source changes.

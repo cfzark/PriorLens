@@ -47,11 +47,11 @@ For each candidate, summarize risks across replications before selecting the siz
 
 Keep the observed baseline posterior fixed. Each path draws one parameter from that posterior and generates a fresh nested dataset. Evaluate full KL from the fixed baseline posterior to the target posterior at size N−m. Even m=0 uses fresh target data.
 
-The default selects the minimum on each path and then averages signed m. The alternative first averages candidate losses. Both use the same loss bank. Exact ties prefer the smallest |m|. Opposite signs at the same magnitude give zero. Analytic KL is available for supported scalar conjugate targets. The kNN route needs continuous full-dimensional target samples. See [implementation](../priorlens/methods/lin_kl.py).
+The default selects the minimum on each path and then averages signed m. The alternative first averages candidate losses. Both use the same loss bank. Exact ties prefer the smallest |m|. Opposite signs at the same magnitude give zero. Analytic KL is available for supported scalar conjugate targets. The kNN route needs continuous full-dimensional target samples. See [implementation](../priorlens/methods/lin.py).
 
 ## Clarke
 
-For each size, enumerate attainable multisets of observed rows with replacement, then compare their baseline posteriors with the target prior using KL. Choose the smallest size attaining the global minimum. The analytic Gaussian modes compare full distributions, truncate only the baseline posterior to its HDR, or truncate each distribution to its own HDR. The analytic Poisson and compact kNN routes use full KL. An all-infinite candidate bank is reported separately from a finite optimum at the search limit. See [implementation](../priorlens/methods/clarke_exact.py).
+For each size, enumerate attainable multisets of observed rows with replacement, then compare their baseline posteriors with the target prior using KL. Choose the smallest size attaining the global minimum. The analytic Gaussian modes compare full distributions, truncate only the baseline posterior to its HDR, or truncate each distribution to its own HDR. The analytic Poisson and compact kNN routes use full KL. An all-infinite candidate bank is reported separately from a finite optimum at the search limit. See [implementation](../priorlens/methods/clarke.py).
 
 ## Curvature
 

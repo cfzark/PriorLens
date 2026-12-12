@@ -1,14 +1,16 @@
 """Built-in model contracts and conjugate posteriors (no v1 imports)."""
+
 from __future__ import annotations
 
-import numpy as np
 import re
-from scipy import stats
-from scipy.special import expit, logsumexp, digamma, polygamma
 
-from priorlens.core import DefinitionError, InadmissiblePosterior, NumericalFailure, Measure, Posterior
-from priorlens.models.scalar_conjugacy import posterior_law
+import numpy as np
+from scipy import stats
+from scipy.special import digamma, expit, polygamma
+
+from priorlens.core import DefinitionError, InadmissiblePosterior, Measure, NumericalFailure, Posterior
 from priorlens.models.baseline_support import BoxBaseline
+from priorlens.models.scalar_conjugacy import posterior_law
 
 
 class BuiltinModel:
@@ -27,13 +29,25 @@ class BuiltinModel:
     supports_moment_preflight = True
 
     def __init__(self, name, **options):
-        if name not in {"normal_known", "poisson_gamma", "beta_binomial", "nig", "eight_schools", "lupus_logistic"}:
+        if name not in {
+            "normal_known",
+            "poisson_gamma",
+            "beta_binomial",
+            "nig",
+            "eight_schools",
+            "lupus_logistic",
+        }:
             raise DefinitionError(f"Unknown built-in model {name}")
         self.name, self.options = name, options
         self.dimension = 1 if name in {"normal_known", "poisson_gamma", "beta_binomial"} else 2
-        self.variables = {"normal_known": ["mu"], "poisson_gamma": ["lambda"], "beta_binomial": ["p"],
-                          "nig": ["mu", "sigma2"], "eight_schools": ["mu", "tau"],
-                          "lupus_logistic": ["beta0", "beta1"]}[name]
+        self.variables = {
+            "normal_known": ["mu"],
+            "poisson_gamma": ["lambda"],
+            "beta_binomial": ["p"],
+            "nig": ["mu", "sigma2"],
+            "eight_schools": ["mu", "tau"],
+            "lupus_logistic": ["beta0", "beta1"],
+        }[name]
         self.unit = "school" if name == "eight_schools" else "observation"
 
     def check_target_moments(self, data, prior, target, order, *, sample_size=None):
@@ -44,12 +58,19 @@ class BuiltinModel:
         additional checks, for example when all observations coincide.
         """
         from priorlens.models.moment_laws import certify
+
         return certify(self, data, prior, target, order, sample_size)
 
     def exact_marginal_moments(self, post, coordinate, focal_id, order):
         """Return an exact marginal summary when the fitted engine provides one."""
         from priorlens.models.moment_laws import conjugate_moments, school_moments
-        if post.engine == "analytic" and self.name in {"normal_known","poisson_gamma","beta_binomial","nig"}:
+
+        if post.engine == "analytic" and self.name in {
+            "normal_known",
+            "poisson_gamma",
+            "beta_binomial",
+            "nig",
+        }:
             return (*conjugate_moments(post, coordinate, order), "analytic_marginals")
         if post.engine == "collapsed_grid" and self.name == "eight_schools":
             return (*school_moments(post, coordinate, focal_id, order), "collapsed_grid_marginals")
@@ -58,26 +79,53 @@ class BuiltinModel:
     def validate_prior(self, prior):
         """Check the preset family and hyperparameters, not posterior propriety."""
         if isinstance(prior, BoxBaseline):
-            self.validate_prior({k:v for k,v in prior.items() if k!="_support_box"})
+            self.validate_prior({k: v for k, v in prior.items() if k != "_support_box"})
             return prior
         if "_support_box" in prior:
             raise DefinitionError("Use baseline_truncation to specify baseline bounds")
-        allowed = {"normal_known": {"normal", "flat", "jeffreys"}, "poisson_gamma": {"gamma", "flat", "jeffreys"},
-                   "beta_binomial": {"beta", "flat", "jeffreys"}, "nig": {"nig", "flat_mu_ig", "jeffreys"},
-                   "eight_schools": {"schools"}, "lupus_logistic": {"student_t"}}
+        allowed = {
+            "normal_known": {"normal", "flat", "jeffreys"},
+            "poisson_gamma": {"gamma", "flat", "jeffreys"},
+            "beta_binomial": {"beta", "flat", "jeffreys"},
+            "nig": {"nig", "flat_mu_ig", "jeffreys"},
+            "eight_schools": {"schools"},
+            "lupus_logistic": {"student_t"},
+        }
         family = prior.get("family")
         if family not in allowed[self.name]:
             raise DefinitionError(f"Prior {family} is not supported for {self.name}")
-        fields = {"normal": ["mean", "sd"], "gamma": ["shape", "rate"], "beta": ["a", "b"],
-                  "nig": ["mu0", "tau0_sq", "kappa", "eta"], "flat_mu_ig": ["kappa", "eta"],
-                  "schools": ["mu_mean", "mu_sd", "tau_kind", "tau_scale"], "student_t": ["loc", "scale", "df"]}.get(family, [])
+        fields = {
+            "normal": ["mean", "sd"],
+            "gamma": ["shape", "rate"],
+            "beta": ["a", "b"],
+            "nig": ["mu0", "tau0_sq", "kappa", "eta"],
+            "flat_mu_ig": ["kappa", "eta"],
+            "schools": ["mu_mean", "mu_sd", "tau_kind", "tau_scale"],
+            "student_t": ["loc", "scale", "df"],
+        }.get(family, [])
         if any(k not in prior for k in fields):
             raise DefinitionError(f"{family} requires {fields}")
         for k, v in prior.items():
-            if k in {"family", "tau_kind"}: continue
+            if k in {"family", "tau_kind"}:
+                continue
             if not np.all(np.isfinite(np.asarray(v, dtype=float))):
                 raise DefinitionError(f"Prior field {k} must be finite")
-            if k in {"sd", "shape", "rate", "a", "b", "tau0_sq", "kappa", "eta", "mu_sd", "tau_scale", "tau_df", "tau_log_sd", "scale", "df"} and np.any(np.asarray(v) <= 0):
+            if k in {
+                "sd",
+                "shape",
+                "rate",
+                "a",
+                "b",
+                "tau0_sq",
+                "kappa",
+                "eta",
+                "mu_sd",
+                "tau_scale",
+                "tau_df",
+                "tau_log_sd",
+                "scale",
+                "df",
+            } and np.any(np.asarray(v) <= 0):
                 raise DefinitionError(f"Prior field {k} must be positive")
         if family == "student_t" and (len(prior["loc"]) != 2 or len(prior["scale"]) != 2):
             raise DefinitionError("Logistic prior vectors must have length two")
@@ -95,7 +143,7 @@ class BuiltinModel:
         y = np.asarray(data["y"], dtype=float)
         if y.ndim != 1 or not np.all(np.isfinite(y)):
             raise DefinitionError("y must be a finite vector")
-        for name in (["s"] if self.name == "eight_schools" else ["x"] if self.name == "lupus_logistic" else []):
+        for name in ["s"] if self.name == "eight_schools" else ["x"] if self.name == "lupus_logistic" else []:
             a = np.asarray(data[name], dtype=float)
             if a.shape != y.shape or not np.all(np.isfinite(a)):
                 raise DefinitionError(f"{name} must align with y")
@@ -104,7 +152,11 @@ class BuiltinModel:
         if self.name in {"poisson_gamma", "beta_binomial", "lupus_logistic"}:
             if np.any(y < 0) or np.any(y != np.floor(y)):
                 raise DefinitionError("Discrete outcomes must be nonnegative integers")
-            upper = self.options.get("trials", 20) if self.name == "beta_binomial" else 1 if self.name == "lupus_logistic" else np.inf
+            upper = (
+                self.options.get("trials", 20)
+                if self.name == "beta_binomial"
+                else 1 if self.name == "lupus_logistic" else np.inf
+            )
             if np.any(y > upper):
                 raise DefinitionError("Outcome outside support")
         ids = data.get("unit_ids", [f"{self.unit}_{i+1}" for i in range(len(y))])
@@ -122,8 +174,13 @@ class BuiltinModel:
     @staticmethod
     def validate_prediction_scale(data):
         if not {"x_center", "x_divisor"} <= data.keys():
-            raise DefinitionError("Raw-x predictions require explicit x_center and x_divisor (use 0 and 1 for unscaled x)")
-        if not all(np.isscalar(data[k]) and np.isfinite(data[k]) for k in ("x_center", "x_divisor")) or data["x_divisor"] <= 0:
+            raise DefinitionError(
+                "Raw-x predictions require explicit x_center and x_divisor (use 0 and 1 for unscaled x)"
+            )
+        if (
+            not all(np.isscalar(data[k]) and np.isfinite(data[k]) for k in ("x_center", "x_divisor"))
+            or data["x_divisor"] <= 0
+        ):
             raise DefinitionError("x_center must be finite and x_divisor finite and positive")
 
     def validate_target(self, target, data):
@@ -142,7 +199,9 @@ class BuiltinModel:
                 continue
             match = re.fullmatch(r"theta\[([1-9][0-9]*)\]", c.variable)
             if not match or int(match[1]) > len(original):
-                raise DefinitionError("School target must be theta[k], with a valid 1-based original-school index")
+                raise DefinitionError(
+                    "School target must be theta[k], with a valid 1-based original-school index"
+                )
             if target.dimension != 1 or target.focal_unit_id != original[int(match[1]) - 1]:
                 raise DefinitionError("theta[k] and focal_unit_id must identify the same original school")
             if data["unit_ids"].count(target.focal_unit_id) != 1:
@@ -162,8 +221,11 @@ class BuiltinModel:
             return  # Exact normalized bounded prior, no unbounded proposal required.
         if self.name == "nig" and family != "nig":
             if n == 0 or (family == "jeffreys" and (n < 2 or np.ptp(data["y"]) == 0)):
-                why = ("Bounded NIG backend requires an admissible unbounded proposal for a nonempty subset"
-                       if isinstance(prior,BoxBaseline) else "Improper NIG candidate posterior")
+                why = (
+                    "Bounded NIG backend requires an admissible unbounded proposal for a nonempty subset"
+                    if isinstance(prior, BoxBaseline)
+                    else "Improper NIG candidate posterior"
+                )
                 raise InadmissiblePosterior(why)
         if self.name in {"normal_known", "poisson_gamma"} and n == 0 and family in {"flat", "jeffreys"}:
             raise InadmissiblePosterior("Improper empty-data baseline posterior")
@@ -216,7 +278,7 @@ class BuiltinModel:
             raise DefinitionError("Negative pseudo sample size")
         out = {"unit_ids": [f"aux_{i}" for i in range(count)]}
         if self.name == "normal_known":
-            y = rng.normal(theta[0], self.options.get("sigma", 1.), size=count)
+            y = rng.normal(theta[0], self.options.get("sigma", 1.0), size=count)
         elif self.name == "poisson_gamma":
             y = rng.poisson(theta[0], size=count)
         elif self.name == "beta_binomial":
@@ -262,7 +324,7 @@ class BuiltinModel:
         theta = np.atleast_2d(theta)
         y = np.asarray(data["y"])
         if self.name in {"normal_known", "nig"}:
-            sd = self.options.get("sigma", 1.) if self.name == "normal_known" else np.sqrt(theta[:, 1, None])
+            sd = self.options.get("sigma", 1.0) if self.name == "normal_known" else np.sqrt(theta[:, 1, None])
             return stats.norm.logpdf(y, theta[:, 0, None], sd).sum(axis=1)
         if self.name == "poisson_gamma":
             return stats.poisson.logpmf(y, theta[:, 0, None]).sum(axis=1)
@@ -278,21 +340,21 @@ class BuiltinModel:
         """Evaluate the prior log density or kernel on the natural scale."""
         theta = np.atleast_2d(theta)
         if isinstance(prior, BoxBaseline):
-            raw = {k:v for k,v in prior.items() if k!="_support_box"}
+            raw = {k: v for k, v in prior.items() if k != "_support_box"}
             inside = np.ones(len(theta), dtype=bool)
-            log_z = 0.
-            for name,(lo,hi) in prior["_support_box"].items():
-                x = theta[:,self.variables.index(name)]
-                inside &= (lo<=x) & (x<=hi)
-                if name=="sigma2":
-                    log_z += np.log(np.log(hi)-np.log(lo))
-                elif name=="lambda" and raw["family"]=="jeffreys":
-                    log_z += np.log(2*(hi-lo)/(np.sqrt(hi)+np.sqrt(lo)))
+            log_z = 0.0
+            for name, (lo, hi) in prior["_support_box"].items():
+                x = theta[:, self.variables.index(name)]
+                inside &= (lo <= x) & (x <= hi)
+                if name == "sigma2":
+                    log_z += np.log(np.log(hi) - np.log(lo))
+                elif name == "lambda" and raw["family"] == "jeffreys":
+                    log_z += np.log(2 * (hi - lo) / (np.sqrt(hi) + np.sqrt(lo)))
                 else:
-                    log_z += np.log(hi-lo)
-            lp = np.full(len(theta),-np.inf)
+                    log_z += np.log(hi - lo)
+            lp = np.full(len(theta), -np.inf)
             if inside.any():
-                lp[inside] = self.logprior(theta[inside],raw)-log_z
+                lp[inside] = self.logprior(theta[inside], raw) - log_z
             return lp
         family = prior["family"]
         if self.dimension == 1:
@@ -300,14 +362,26 @@ class BuiltinModel:
             if family == "flat":
                 return np.zeros(len(x))
             if family == "jeffreys":
-                return -0.5 * np.log(x) if self.name == "poisson_gamma" else -0.5 * (np.log(x) + np.log1p(-x)) if self.name == "beta_binomial" else np.zeros(len(x))
+                return (
+                    -0.5 * np.log(x)
+                    if self.name == "poisson_gamma"
+                    else (
+                        -0.5 * (np.log(x) + np.log1p(-x))
+                        if self.name == "beta_binomial"
+                        else np.zeros(len(x))
+                    )
+                )
             return scalar_prior(prior).logpdf(x)
         if self.name == "nig":
             mu, v = theta.T
             if family == "jeffreys":
                 return -np.log(v)
             lp = stats.invgamma.logpdf(v, prior["kappa"], scale=prior["eta"])
-            return lp if family == "flat_mu_ig" else lp + stats.norm.logpdf(mu, prior["mu0"], np.sqrt(prior["tau0_sq"] * v))
+            return (
+                lp
+                if family == "flat_mu_ig"
+                else lp + stats.norm.logpdf(mu, prior["mu0"], np.sqrt(prior["tau0_sq"] * v))
+            )
         if self.name == "eight_schools":
             mu, tau = theta.T
             lp = stats.norm.logpdf(mu, prior["mu_mean"], prior["mu_sd"])
@@ -317,9 +391,15 @@ class BuiltinModel:
             elif kind == "bounded_uniform":
                 lt = np.where((tau > 0) & (tau <= scale), -np.log(scale), -np.inf)
             else:
-                lt = np.log(2) + stats.t.logpdf(tau / scale, 1 if kind == "half_cauchy" else prior["tau_df"]) - np.log(scale)
+                lt = (
+                    np.log(2)
+                    + stats.t.logpdf(tau / scale, 1 if kind == "half_cauchy" else prior["tau_df"])
+                    - np.log(scale)
+                )
             return lp + lt
-        return stats.t.logpdf(theta, df=prior.get("df", 7), loc=prior["loc"], scale=prior["scale"]).sum(axis=1)
+        return stats.t.logpdf(theta, df=prior.get("df", 7), loc=prior["loc"], scale=prior["scale"]).sum(
+            axis=1
+        )
 
     def logkernel(self, z, data, prior):
         """Return the posterior log kernel in unconstrained solver coordinates.
@@ -342,10 +422,12 @@ class BuiltinModel:
     def optimized(self, data, prior, settings=None, seed=123):
         """Fit via the preset's bounded, conjugate, grid or logistic backend."""
         if isinstance(prior, BoxBaseline):
-            from priorlens.inference.bounded import ScalarBoxPosterior, NIGBoxPosterior
+            from priorlens.inference.bounded import NIGBoxPosterior, ScalarBoxPosterior
+
             self.check_posterior_admissibility(data, prior)
-            return (NIGBoxPosterior if self.name=="nig" else ScalarBoxPosterior)(self,data,prior)
+            return (NIGBoxPosterior if self.name == "nig" else ScalarBoxPosterior)(self, data, prior)
         from priorlens.inference.quadrature import SchoolPosterior, logistic_posterior
+
         if self.dimension == 1 or self.name == "nig":
             return ConjugatePosterior(self, data, prior)
         if self.name == "eight_schools":
@@ -355,6 +437,7 @@ class BuiltinModel:
     def default_targets(self):
         """Return one marginal target per model parameter, not one joint target."""
         from priorlens.core import Coordinate, TargetSpec
+
         return [TargetSpec(v, (Coordinate(v),)) for v in self.variables]
 
 
@@ -371,6 +454,7 @@ def scalar_prior(p):
 
 class ConjugatePosterior(Posterior):
     """Conjugate posterior retaining the full parameter law for prediction."""
+
     def __init__(self, model, data, prior):
         model.check_posterior_admissibility(data, prior)
         super().__init__(model, data, prior, "analytic", {"converged": True, "engine": "analytic"})
@@ -378,15 +462,20 @@ class ConjugatePosterior(Posterior):
         n, total = len(y), float(y.sum())
         name, family = model.name, prior["family"]
         if name in {"normal_known", "poisson_gamma", "beta_binomial"}:
-            self.rv = posterior_law(model, prior, n, total,
-                                    observed_mean=float(np.mean(y)) if n and name == "normal_known" else 0.)
+            self.rv = posterior_law(
+                model,
+                prior,
+                n,
+                total,
+                observed_mean=float(np.mean(y)) if n and name == "normal_known" else 0.0,
+            )
         else:
             if family not in {"nig", "flat_mu_ig", "jeffreys"}:
                 raise DefinitionError("NIG conjugacy requires nig/flat_mu_ig/Jeffreys prior")
             if n == 0 and family != "nig":
                 raise InadmissiblePosterior("Improper empty-data NIG baseline")
-            ybar = total / n if n else 0.
-            sse = max(float(np.sum(y ** 2)) - total ** 2 / n, 0.) if n else 0.
+            ybar = total / n if n else 0.0
+            sse = max(float(np.sum(y**2)) - total**2 / n, 0.0) if n else 0.0
             # Preserve ordinary legacy arithmetic; repair catastrophic cancellation
             # rather than misclassifying a proper, nonconstant sample as improper.
             if n and sse == 0 and np.ptp(y) > 0:
@@ -396,13 +485,15 @@ class ConjugatePosterior(Posterior):
                 lam = l0 + n
                 mu = (l0 * prior["mu0"] + total) / lam
                 a = prior["kappa"] + n / 2
-                b = prior["eta"] + .5 * (sse + l0 * n / lam * (ybar - prior["mu0"]) ** 2)
+                b = prior["eta"] + 0.5 * (sse + l0 * n / lam * (ybar - prior["mu0"]) ** 2)
             else:
                 lam, mu = n, ybar
                 a = (n - 1) / 2 + (prior["kappa"] if family == "flat_mu_ig" else 0)
                 b = sse / 2 + (prior["eta"] if family == "flat_mu_ig" else 0)
             if min(a, b, lam) <= 0:
-                raise NumericalFailure("NIG posterior parameters could not be represented as positive numbers")
+                raise NumericalFailure(
+                    "NIG posterior parameters could not be represented as positive numbers"
+                )
             self.params = {"mu": mu, "lambda": lam, "kappa": a, "eta": b}
 
     def sample(self, size, rng):
@@ -426,28 +517,47 @@ class ConjugatePosterior(Posterior):
                 rv = self.rv
             else:
                 p = self.params
-                rv = stats.invgamma(p["kappa"], scale=p["eta"]) if c.variable == "sigma2" else stats.t(2 * p["kappa"], loc=p["mu"], scale=np.sqrt(p["eta"] / (p["kappa"] * p["lambda"])))
-            raw = rv.ppf((np.arange(size) + .5) / size)
+                rv = (
+                    stats.invgamma(p["kappa"], scale=p["eta"])
+                    if c.variable == "sigma2"
+                    else stats.t(
+                        2 * p["kappa"], loc=p["mu"], scale=np.sqrt(p["eta"] / (p["kappa"] * p["lambda"]))
+                    )
+                )
+            raw = rv.ppf((np.arange(size) + 0.5) / size)
             mean = cov = None
             if c.transform == "identity":
-                mean, cov = np.array([rv.mean() / c.scale]), np.array([[rv.var() / c.scale ** 2]])
+                mean, cov = np.array([rv.mean() / c.scale]), np.array([[rv.var() / c.scale**2]])
             elif self.model.name == "nig" and c.variable == "sigma2" and c.transform == "log":
                 mean = np.array([(np.log(p["eta"]) - digamma(p["kappa"]) - np.log(c.reference)) / c.scale])
-                cov = np.array([[polygamma(1, p["kappa"]) / c.scale ** 2]])
+                cov = np.array([[polygamma(1, p["kappa"]) / c.scale**2]])
+
             def lp(z):
                 x = c.inverse(np.asarray(z).reshape(-1))
                 return rv.logpdf(x) - c.log_jacobian(x)
-            return Measure(c.forward(raw), np.ones(size), lp,
-                           lambda u: c.forward(rv.ppf(u)), lambda z: rv.cdf(c.inverse(z)), mean, cov,
-                           rv.dist.name if c.transform == "identity" else None,
-                           {"rv": rv, "coordinate": c})
+
+            return Measure(
+                c.forward(raw),
+                np.ones(size),
+                lp,
+                lambda u: c.forward(rv.ppf(u)),
+                lambda z: rv.cdf(c.inverse(z)),
+                mean,
+                cov,
+                rv.dist.name if c.transform == "identity" else None,
+                {"rv": rv, "coordinate": c},
+            )
         if self.model.name != "nig" or {c.variable for c in target.coordinates} != {"mu", "sigma2"}:
             raise DefinitionError("Unsupported conjugate joint target")
         p = self.params
+
         def lp(z):
             z = np.atleast_2d(z)
             raw = {c.variable: c.inverse(z[:, i]) for i, c in enumerate(target.coordinates)}
-            value = stats.invgamma.logpdf(raw["sigma2"], p["kappa"], scale=p["eta"]) + stats.norm.logpdf(raw["mu"], p["mu"], np.sqrt(raw["sigma2"] / p["lambda"]))
+            value = stats.invgamma.logpdf(raw["sigma2"], p["kappa"], scale=p["eta"]) + stats.norm.logpdf(
+                raw["mu"], p["mu"], np.sqrt(raw["sigma2"] / p["lambda"])
+            )
             return value - sum(c.log_jacobian(raw[c.variable]) for c in target.coordinates)
+
         draws = self.sample(size, np.random.default_rng(seed))
         return Measure(target.values(draws), np.ones(size), logpdf=lp, family="nig", parameters=p)
