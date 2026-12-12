@@ -39,7 +39,7 @@ class BoundsTests(unittest.TestCase):
             epss({"y": [1, 2]}, model="normal_known", truncation={"mu": [1, 2]})
 
     def test_posterior_schema_and_compact_compile_input(self):
-        root = ROOT/"examples"/"lupus_stan"
+        root = ROOT/"examples/advanced/lupus"
         spec = yaml.safe_load((root/"posterior.yaml").read_text())
         spec.update(data=str(root/"data.json"), model={"stan": str(root/"model.stan")},
                     truncation={"beta1": [-4, 4]})

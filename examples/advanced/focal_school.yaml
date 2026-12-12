@@ -1,7 +1,7 @@
 # Keep school 1 fixed and vary only the seven other schools.
 schema_version: 1
 model: {name: eight_schools}
-data: ../eight_schools/data.json
+data: ../preset/eight_schools.json
 priors:
   interest: {family: schools, mu_mean: 0, mu_sd: 25, tau_kind: half_t, tau_df: 4, tau_scale: 6}
   baseline: {family: schools, mu_mean: 0, mu_sd: 25, tau_kind: half_t, tau_df: 4, tau_scale: 25}

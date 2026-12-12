@@ -1,0 +1,57 @@
+# Fit the same linear regression for a joint target and both marginals.
+schema_version: 1
+run_mode: smoke
+model:
+  name: user_regression
+  adapter: ../general/adapter.py
+  stan: ../general/linear.stan
+  options: {sigma: 1}
+data: ../general/data.json
+priors:
+  interest: {family: normal, loc: [0, 1], sd: [2, 1]}
+  baseline: {family: normal, loc: [0, 0], sd: [5, 5]}
+prior_grid: [{prior_id: center}]
+targets:
+  - id: beta_joint
+    coordinates: [{variable: beta0}, {variable: beta1}]
+  - id: beta0
+    coordinates: [{variable: beta0}]
+  - id: beta1
+    coordinates: [{variable: beta1}]
+
+candidates: {meaning: number_augmented, unit: observation, values: [0, 1, 2]}
+methods:
+  - preset: reimherr_project_bootstrap_v2
+    id: reimherr
+    posterior_draws: 512
+    risk_reps: 4
+    candidates: {meaning: baseline_size_offset, unit: observation, values: [-1, 0, 1]}
+  - preset: wiesenfarth_project_plugin_v2
+    id: wiesenfarth
+    posterior_draws: 512
+    risk_reps: 4
+    candidates: {meaning: informative_size_reduction, unit: observation, values: [-1, 0, 1]}
+  - preset: jones_source_adaptation_v2
+    id: jones
+    posterior_draws: 512
+    paths: 2
+    quantile_grid_size: 128
+    projections: 8
+    projection_rule: nig
+    candidates: {meaning: number_augmented, unit: observation, values: [0, 1]}
+  - preset: cp_subsample_deletion_v2
+    id: cp
+    posterior_draws: 512
+    paths: 2
+    region: central
+    alphas: [0.05]
+    loss_family: historical
+    gap_weight: 1
+    cap_nominal: false
+    cache_regions: true
+    candidates: {meaning: number_deleted, unit: observation, values: [0, 1]}
+
+inference: {backend: importance, posterior_reuse: none, sobol_power: 15, sobol_max_power: 15}
+execution: {}
+seed: 20260312
+output_root: results/advanced/regression

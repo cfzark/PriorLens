@@ -16,7 +16,7 @@ from priorlens.models.builtin import BuiltinModel
 from priorlens.presets import MODELS, prior_at
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "examples/easy/gaussian.json"
+DATA = ROOT / "examples/preset/gaussian.json"
 
 
 class CoverageTests(unittest.TestCase):

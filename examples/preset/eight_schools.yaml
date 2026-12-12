@@ -1,5 +1,5 @@
 # Compare the marginal posteriors of log(tau/10) across the two hyperpriors.
-data: ../../eight_schools/data.json
+data: eight_schools.json
 model: eight_schools
 target: log_tau
 method: coverage

@@ -9,7 +9,7 @@ from priorlens import epss
 from priorlens.methods.curvature import predictive_curve
 
 ROOT = Path(__file__).resolve().parents[2]
-REG = ROOT/"examples/easy/regression/curvature.yaml"
+REG = ROOT/"examples/general/curvature.yaml"
 
 
 class CustomCurvature(unittest.TestCase):
@@ -35,7 +35,7 @@ class CustomCurvature(unittest.TestCase):
         self.assertAlmostEqual(rows[0]["prior_curvature"],1/(1-.8**2))  # marginal curvature would be 1
 
     def test_normal_curve_against_closed_form(self):
-        folder = ROOT/"examples/custom_1d"
+        folder = ROOT/"tests/fixtures/custom_1d"
         opts = dict(model="user_normal", stan=folder/"model.stan", adapter=folder/"adapter.py",
                     method="curvature", target="mu", field="mean", location=[0,1], step=1,
                     interest=dict(family="normal", mean=0, sd=np.sqrt(.2)),
@@ -82,7 +82,7 @@ class CustomCurvature(unittest.TestCase):
             def loglik(self,t,d):
                 eta=t[:,:1]+t[:,1:]*d["x"]
                 return (d["y"]*eta-np.logaddexp(0.,eta)).sum(axis=1)
-        data=json.loads((ROOT/"examples/lupus/data.json").read_text())
+        data=json.loads((ROOT/"examples/preset/lupus.json").read_text())
         target=TargetSpec("slope",(Coordinate("beta1"),))
         for b in (3,11):
             p=dict(loc=np.array([0.,b]),scale=np.array([10.,2.5]))

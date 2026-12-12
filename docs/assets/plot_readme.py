@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def plot(output: Path) -> None:
     results = epss(
-        ROOT / "examples/easy/gaussian.json",
+        ROOT / "examples/preset/gaussian.json",
         model="normal_known",
         method="coverage",
         location=(-2, 2),

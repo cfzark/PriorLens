@@ -1,8 +1,10 @@
 """Plot one public epss.csv without refitting or inventing between-dataset bands."""
+
 import argparse
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -24,8 +26,9 @@ def render(source, dest):
     if np.isinf(data.location).any() or np.isinf(data.epss).any():
         raise ValueError("Infinite values are not valid EPSS plot coordinates")
     targets = list(data.target.unique())
-    fig, axes = plt.subplots(len(targets), 1, figsize=(6, 2.9*len(targets)),
-                             squeeze=False, constrained_layout=True)
+    fig, axes = plt.subplots(
+        len(targets), 1, figsize=(6, 2.9 * len(targets)), squeeze=False, constrained_layout=True
+    )
     try:
         for target, ax in zip(targets, axes[:, 0]):
             ax.axhline(0, color="0.8", lw=0.8)
@@ -40,7 +43,7 @@ def render(source, dest):
             ax.legend(frameon=False, fontsize="small")
         dest.mkdir(parents=True, exist_ok=False)
         for ext in ["pdf", "png"]:
-            fig.savefig(dest / ("epss."+ext), dpi=180)
+            fig.savefig(dest / ("epss." + ext), dpi=180)
     finally:
         plt.close(fig)
 

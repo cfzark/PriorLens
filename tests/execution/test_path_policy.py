@@ -71,9 +71,9 @@ class PolicyTests(unittest.TestCase):
         self.assertTrue(np.isfinite(f.epss).all())
 
     def test_adapter_gate_and_nested_risk_per_grid(self):
-        root = ROOT/"examples/custom_2d"
-        model = load_adapter(dict(adapter=root/"adapter.py",stan=root/"model.stan"))
-        data = model.validate_data(json.loads((ROOT/"examples/easy/regression/data.json").read_text()))
+        root = ROOT/"examples/general"
+        model = load_adapter(dict(adapter=root/"adapter.py",stan=root/"linear.stan"))
+        data = model.validate_data(json.loads((root/"data.json").read_text()))
         # Fixture with a prior-specific design constraint on two-row fits.
         def check(d,p):
             if p.get("restricted") and len(d["y"])==2 and min(d["x"])>=0:
@@ -102,9 +102,9 @@ class PolicyTests(unittest.TestCase):
             self.assertEqual(audit["rejected"],0)
 
     def test_public_adapter_controls_cp_not_posterior_fitting(self):
-        cfg = ROOT/"examples/easy/regression/portable.yaml"
-        root = ROOT/"examples/custom_2d"
-        adapter = load_adapter(dict(adapter=root/"adapter.py",stan=root/"model.stan"))
+        cfg = ROOT/"examples/general/adapter.yaml"
+        root = ROOT/"examples/general"
+        adapter = load_adapter(dict(adapter=root/"adapter.py",stan=root/"linear.stan"))
         def check(d,p):
             if p["loc"][1] == 2 and len(d["y"])==2 and min(d["x"])>=0:
                 raise InadmissiblePosterior("prior-specific test constraint")

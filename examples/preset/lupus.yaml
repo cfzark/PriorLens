@@ -1,5 +1,5 @@
 # Analytic slope-direction curvature. The observed predictor design is fixed.
-data: ../../lupus/data.json
+data: lupus.json
 model: lupus_logistic
 target: beta1
 method: curvature

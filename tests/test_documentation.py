@@ -13,7 +13,7 @@ SKIP = {".git", ".venv", "__pycache__", "build", "dist", "results", "figures", "
 TEXT = {".md", ".py", ".stan", ".json", ".yaml", ".yml", ".toml", ".in", ".sh",
         ".csv", ".svg", ".txt", ".rst", ".cfg", ".tsv", ".html"}
 # Match file references in command examples as well as Markdown links.
-INPUT = re.compile(r"(?<![\w/])(?:examples|tests/fixtures|docs/assets|tools)/[\w./-]+\.(?:yaml|json|py|stan|sh)\b")
+INPUT = re.compile(r"(?<![\w/])(?:examples|tests/fixtures|docs/assets|tools)/[\w./-]+\.(?:yaml|json|py|stan|ipynb|sh)\b")
 
 
 def text_files(root):
@@ -97,8 +97,8 @@ class DocumentationTests(unittest.TestCase):
         self.assertEqual(list(link_errors(ROOT, pages)), [])
 
     def test_observed_inputs(self):
-        for example in ("nig", "eight_schools", "lupus"):
-            path = ROOT / "examples" / example / "data.json"
+        for example in ("midge", "eight_schools", "lupus"):
+            path = ROOT / "examples/preset" / f"{example}.json"
             self.assertTrue(path.is_file(), str(path))
 
     def test_method_options(self):

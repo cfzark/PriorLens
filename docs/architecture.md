@@ -73,10 +73,10 @@ For a compact YAML file, use [the public options](preset.md) with `epss(config=.
 
 Task manifests declare `schema_version: 1`. They support named targets, per-method candidate grids and resuming incomplete runs. See the [risk components example](../examples/advanced/risk_components.yaml) and the [school-specific example](#school-specific-effects). Run manifests with `priorlens.run` or `priorlens run --spec` on Linux, macOS or [WSL](installation.md#windows-limitations).
 
-To fit Stan posteriors without EPSS, use the separate [posterior-only YAML](../examples/lupus_stan/posterior.yaml):
+To fit Stan posteriors without EPSS, use the separate [posterior-only YAML](../examples/advanced/lupus/posterior.yaml):
 
 ```bash
-priorlens posterior --spec examples/lupus_stan/posterior.yaml --output results/lupus_posterior
+priorlens posterior --spec examples/advanced/lupus/posterior.yaml --output results/lupus_posterior
 ```
 
 Use `--backend importance` for the BridgeStan route. Use a fresh output directory and check diagnostics before interpreting either fit. For EPSS output, keep the resolved settings and compare numerical diagnostics, losses and selected candidates at the same seeds when changing budgets.

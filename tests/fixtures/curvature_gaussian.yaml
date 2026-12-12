@@ -1,5 +1,5 @@
 # Only the Morita series. Observed responses are not used by curvature matching.
-data: ../gaussian.json
+data: ../../examples/preset/gaussian.json
 model: normal_known
 method: curvature
 location: [-4, 4]

@@ -1,5 +1,6 @@
+# Match the slope directly with BridgeStan. Stan indexes beta from 1.
 data: data.json
-stan: ../../custom_2d/model.stan
+stan: linear.stan
 row_fields: [y, x]
 target: 'beta[2]'
 interest: {prior_loc: [0, 1], prior_sd: [2, 1]}

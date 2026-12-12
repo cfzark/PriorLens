@@ -15,8 +15,8 @@ from priorlens.presets import locations, MODELS
 from priorlens.models.builtin import BuiltinModel
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT/"examples/easy/gaussian.json"
-CUSTOM = ROOT/"examples/easy/regression"
+DATA = ROOT/"examples/preset/gaussian.json"
+CUSTOM = ROOT/"examples/general"
 
 
 class EasyTests(unittest.TestCase):
@@ -40,7 +40,7 @@ class EasyTests(unittest.TestCase):
         from priorlens.inference.provider import importance_posterior, weight_diagnostics
         from priorlens.core import NumericalFailure
         model=BuiltinModel("lupus_logistic")
-        d=json.loads((ROOT/"examples/lupus/data.json").read_text())
+        d=json.loads((ROOT/"examples/preset/lupus.json").read_text())
         p=MODELS["lupus_logistic"][2]
         settings=dict(grouped_logistic_is18=True,sobol_power=18,sobol_max_power=18)
         reference=importance_posterior(model,d,p,settings,314)
@@ -63,18 +63,18 @@ class EasyTests(unittest.TestCase):
                     np.testing.assert_array_equal(post.weights,reference.weights)
 
     def test_morita_figure_configs_and_default(self):
-        configs = ROOT/"examples/easy/morita"
-        gauss = epss(config=configs/"figure1_gaussian.yaml")
+        configs = ROOT/"tests/fixtures"
+        gauss = epss(config=configs/"curvature_gaussian.yaml")
         self.assertEqual(len(gauss),201)
         np.testing.assert_allclose(gauss.epss,4.999999,rtol=0,atol=1e-12)
         self.assertEqual(gauss.attrs["settings"]["curvature"]["epsilon_c"],5e6)
-        poisson = epss(config=configs/"figure3b_poisson.yaml")
+        poisson = epss(config=configs/"curvature_poisson.yaml")
         np.testing.assert_allclose(poisson.location,np.linspace(.1,5,31))
         np.testing.assert_allclose(poisson.epss,poisson.location*(1-1e-6),rtol=0,atol=1e-12)
         default = epss(DATA,model="normal_known",method="curvature")
         self.assertAlmostEqual(default.epss[0],4.9995)
         self.assertEqual(default.rule[0],"pre_data_curvature_c10000")
-        override = epss(config=configs/"figure1_gaussian.yaml",location=0,step=None,epsilon_c=2)
+        override = epss(config=configs/"curvature_gaussian.yaml",location=0,step=None,epsilon_c=2)
         self.assertAlmostEqual(override.epss[0],2.5)
 
     def test_epsilon_c_validation(self):
@@ -108,7 +108,7 @@ class EasyTests(unittest.TestCase):
             with self.assertRaises(ValueError): locations(bounds,step)
 
     def test_logistic_curvature(self):
-        d=json.loads((ROOT/"examples/lupus/data.json").read_text())
+        d=json.loads((ROOT/"examples/preset/lupus.json").read_text())
         run=lambda:epss(d,model="lupus_logistic",method="curvature",location=[3,11],step=8)
         r=run()
         np.testing.assert_allclose(r.epss,[6.881168,90.237846],atol=1e-5)
@@ -116,9 +116,9 @@ class EasyTests(unittest.TestCase):
         np.testing.assert_array_equal(r.epss,run().epss)
 
     def test_methods_and_grid_contract(self):
-        for model,path in [("normal_known",DATA),("nig",ROOT/"examples/nig/data.json"),
-                           ("eight_schools",ROOT/"examples/eight_schools/data.json"),
-                           ("lupus_logistic",ROOT/"examples/lupus/data.json")]:
+        for model,path in [("normal_known",DATA),("nig",ROOT/"examples/preset/midge.json"),
+                           ("eight_schools",ROOT/"examples/preset/eight_schools.json"),
+                           ("lupus_logistic",ROOT/"examples/preset/lupus.json")]:
             frame=epss(path,model=model,method=["coverage","wasserstein","moment"],reps=1,candidates=[0,1])
             self.assertTrue(np.isfinite(frame.epss).all())
             self.assertEqual(len(frame),3)
@@ -138,12 +138,12 @@ class EasyTests(unittest.TestCase):
     def test_cli_and_portable_example(self):
         with tempfile.TemporaryDirectory() as tmp:
             out=Path(tmp)/"estimate"
-            cli=subprocess.run([sys.executable,"-m","priorlens","epss","--config",str(CUSTOM/"portable.yaml"),
+            cli=subprocess.run([sys.executable,"-m","priorlens","epss","--config",str(CUSTOM/"adapter.yaml"),
                             "--output",str(out)],capture_output=True,text=True,check=True)
             self.assertIn("Coverage-based matching",cli.stdout)
             self.assertEqual(json.loads((out/"settings.json").read_text())["locations"],[1.0])
             self.assertTrue((out/"epss.csv").exists())
-            with self.assertRaises(FileExistsError): epss(config=CUSTOM/"portable.yaml",output=out)
+            with self.assertRaises(FileExistsError): epss(config=CUSTOM/"adapter.yaml",output=out)
 
     def test_failure_record(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -172,7 +172,7 @@ class EasyTests(unittest.TestCase):
             def log_density_hessian(self,z,**k): return (*self.log_density_gradient(z),-self.h)
         fake=SimpleNamespace(compile_model=lambda path:"lib",StanModel=GaussianKernel)
         with patch.dict(sys.modules,bridgestan=fake):
-            r=epss(config=CUSTOM/"stan.yaml")
+            r=epss(config=CUSTOM/"linear.yaml")
         self.assertTrue(np.isfinite(r.epss[0]))
         self.assertEqual({d["N"] for d in seen},{5,6})
         diagnostics=r.attrs["settings"]["stan_fit_diagnostics"]
@@ -182,14 +182,14 @@ class EasyTests(unittest.TestCase):
         self.assertTrue(all(d["N"]==len(d["x"])==len(d["y"]) and d["sigma"]==1 for d in seen))
 
     def test_joint_nig_auto_moment_domain(self):
-        r=epss(ROOT/"examples/nig/data.json", model="nig", method="moment",
+        r=epss(ROOT/"examples/preset/midge.json", model="nig", method="moment",
                target=["mu","sigma2"], reps=1)
-        n=len(json.loads((ROOT/"examples/nig/data.json").read_text())["y"])
+        n=len(json.loads((ROOT/"examples/preset/midge.json").read_text())["y"])
         self.assertEqual(n+min(r.attrs["settings"]["candidates"]["moment"]),6)
 
     @unittest.skipUnless(importlib.util.find_spec("bridgestan") and os.getenv("BRIDGESTAN"),
                          "requires configured BridgeStan toolchain")
     def test_compiled_custom_stan(self):
-        x=epss(config=CUSTOM/"stan.yaml")
+        x=epss(config=CUSTOM/"linear.yaml")
         self.assertLessEqual(abs(x.epss[0]),1)
         self.assertGreaterEqual(x.mean_min_loss[0],0)

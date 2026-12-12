@@ -45,7 +45,7 @@ class LinKLTests(unittest.TestCase):
                 self.assertAlmostEqual(d,integral,places=7)
 
     def test_public_yaml_and_grid(self):
-        cfg=ROOT/"examples/easy/lin/poisson.yaml"
+        cfg=ROOT/"examples/preset/poisson.yaml"
         path=epss(config=cfg)
         pooled=epss(config=cfg,lin_aggregation="average_then_select")
         for key in lin.ORDERS:

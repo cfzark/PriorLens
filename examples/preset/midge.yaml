@@ -1,5 +1,5 @@
-# Quick public example, not a production figure configuration.
-data: ../../nig/data.json
+# Compare three methods for the marginal mean using small demonstration budgets.
+data: midge.json
 model: nig
 target: mu
 method: [coverage, moment, wasserstein]

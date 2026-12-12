@@ -63,7 +63,7 @@ class ParallelEPSS(unittest.TestCase):
             self.assertFalse((out/"epss.csv").exists())
 
     def test_custom_adapter_grid(self):
-        cfg = Path(__file__).resolve().parents[2]/"examples/easy/regression/curvature.yaml"
+        cfg = Path(__file__).resolve().parents[2]/"examples/general/curvature.yaml"
         self.paired(dict(config=cfg,location=[1.,2.],step=1.))
 
     def test_limits(self):

@@ -39,7 +39,7 @@ class ProductionInputs(unittest.TestCase):
 
     def test_ig_endpoints_and_all_methods(self):
         for model,data,n in [("gaussian_scale",{"y":[.1,-.12,.05]},3),
-                             ("eight_schools",ROOT/"examples/eight_schools/data.json",8)]:
+                             ("eight_schools",ROOT/"examples/preset/eight_schools.json",8)]:
             kw=dict(model=model,method=["coverage","wasserstein","moment"],location_grid=[1.,1e-5],
                 reps=[2,1,2],interest={"family":"ig_epsilon"},baseline={"family":"half_t","df":4,"scale":25},
                 candidates={"coverage":[0,n],"wasserstein":[0,1],"moment":[-n,0,1]})
@@ -51,7 +51,7 @@ class ProductionInputs(unittest.TestCase):
 
     def test_count_is_reuse_preserves_canonical_fit(self):
         model=BuiltinModel("lupus_logistic")
-        d=model.validate_data(json.loads((ROOT/"examples/lupus/data.json").read_text()))
+        d=model.validate_data(json.loads((ROOT/"examples/preset/lupus.json").read_text()))
         p=MODELS["lupus_logistic"][2]; rev=model.subset(d,np.arange(len(d["y"]))[::-1])
         settings=dict(backend="importance",sobol_power=18,sobol_max_power=18,grouped_logistic_is18=True)
         provider=CountProvider(model,settings,321)

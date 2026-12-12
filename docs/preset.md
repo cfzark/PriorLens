@@ -6,7 +6,7 @@ Start here if one of the built-in models matches your data. This page is also th
 from priorlens import epss
 
 result = epss(
-    "examples/easy/gaussian.json",
+    "examples/preset/gaussian.json",
     model="normal_known",
     method="coverage",
     location_grid=[-1, 0, 1],
@@ -25,11 +25,11 @@ The result is a pandas DataFrame with one row per method, target and prior setti
 
 ### `data`
 
-Supply a Python mapping or a JSON file. In compact YAML, use an inline mapping such as `data: {y: [1, 2, 3]}` or a path such as `data: data.json`. Gaussian, Poisson, binomial and NIG presets take `y`. Eight Schools also takes aligned standard errors `s`, and Lupus takes aligned, preprocessed `x`. A row is a school in Eight Schools and one observation in the other built-ins. See [the three observed datasets](../examples/easy/realdata/).
+Supply a Python mapping or a JSON file. In compact YAML, use an inline mapping such as `data: {y: [1, 2, 3]}` or a path such as `data: data.json`. Gaussian, Poisson, binomial and NIG presets take `y`. Eight Schools also takes aligned standard errors `s`, and Lupus takes aligned, preprocessed `x`. A row is a school in Eight Schools and one observation in the other built-ins. See [the three observed datasets](../examples/preset/).
 
 ### `config`
 
-Pass a compact YAML file. Keys use the same names as Python and paths inside the YAML are relative to that file. Explicit Python arguments or CLI options override YAML. Run `priorlens epss --config FILE` or `epss(config=FILE)`. See the [observed-data YAMLs](../examples/easy/realdata/) and the [General example](general.md).
+Pass a compact YAML file. Keys use the same names as Python and paths inside the YAML are relative to that file. Explicit Python arguments or CLI options override YAML. Run `priorlens epss --config FILE` or `epss(config=FILE)`. See the [observed-data YAMLs](../examples/preset/) and the [General example](general.md).
 
 ### `model`
 
@@ -161,10 +161,10 @@ Maximum replacement proposals per path, default 1000. A higher cap cannot make a
 
 A new directory for `epss.csv` and `settings.json`. Omit it to return the DataFrame without writing a directory. On failure, check `failure.json` before reading partial archives.
 
-If you set `output="results/demo"`, run the [plotting example](../examples/plot_epss.py)
-from the repository root to save `epss.pdf` and `epss.png` in a new directory.
+From the repository root, fit the [Midge example](../examples/preset/midge.yaml) and [plot the saved estimates](../examples/plot_epss.py) as PDF and PNG. Use fresh output directories for both commands.
 
 ```bash
+python -m priorlens epss --config examples/preset/midge.yaml --output results/demo
 python examples/plot_epss.py --input results/demo/epss.csv --output figures/demo
 ```
 
@@ -189,6 +189,8 @@ Neighbour order for kNN KL or HDR, default 5. Check sensitivity to this setting 
 `"analytic"` for supported scalar conjugate targets, or `"knn"` for continuous targets with a predictive model. The default analytic route applies to existing scalar calls; higher-dimensional targets above dimension two default to kNN.
 
 ### `lin_aggregation`
+
+Try both orders with the [Poisson example](../examples/preset/poisson.yaml).
 
 `"select_then_average"` (default) selects the signed candidate with the smallest KL on each path, then averages the selected candidates. `"average_then_select"` minimizes the mean KL curve. The result reports both; this option chooses which appears in `epss`.
 
@@ -255,6 +257,6 @@ Lupus-only boolean, off by default. Reuses bounded-cache IS18 fits for identical
 
 ### `school_batch`
 
-Off by default. Set `school_batch=True` to fit multiple Eight Schools subsets together on an 801-node grid. See the [log heterogeneity example](../examples/easy/realdata/schools_coverage.yaml). The independent-scale prior pair does not support batching.
+Off by default. Set `school_batch=True` to fit multiple Eight Schools subsets together on an 801-node grid. See the [log heterogeneity example](../examples/preset/eight_schools.yaml). The independent-scale prior pair does not support batching.
 
 </details>

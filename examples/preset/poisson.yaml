@@ -1,5 +1,5 @@
 # Lin matching for a Poisson rate with a Gamma target prior and a Jeffreys baseline.
-data: counts.json
+data: {y: [2, 6, 5, 3, 1, 3, 5, 7, 2, 10, 6, 5, 8, 5, 3, 2, 5, 3, 3, 3]}
 model: poisson_gamma
 method: lin
 baseline_truncation: false  # Use the unbounded Jeffreys prior on the rate.

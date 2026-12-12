@@ -12,7 +12,7 @@ from priorlens import epss
 from priorlens.core import UncertifiedMoment
 
 ROOT=Path(__file__).resolve().parents[2]
-CONFIG=ROOT/"examples/easy/regression/stan.yaml"
+CONFIG=ROOT/"examples/general/linear.yaml"
 
 
 class RegressionKernel:

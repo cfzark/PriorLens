@@ -25,7 +25,7 @@ def scientific(frame):
 class GeneralReuse(unittest.TestCase):
     def test_grouped_fits_and_archives(self):
         targets=["mu","sigma2",["mu","sigma2"]]
-        opts=dict(data=ROOT/"examples/nig/data.json",model="nig",
+        opts=dict(data=ROOT/"examples/preset/midge.json",model="nig",
             method=["coverage","wasserstein","moment"],location=[1.8,1.9],step=.1,reps=3,
             candidates={"moment":[-2,0,1],"wasserstein":[0,1],"coverage":[0,1,7]},
             invalid_path_policy="redraw_whole_path",details="candidates")
@@ -55,7 +55,7 @@ class GeneralReuse(unittest.TestCase):
     def test_risk_reuse_vs_uncached_reference(self):
         for model,style in [("nig","reimherr"),("lupus_logistic","reimherr"),("nig","wiesenfarth")]:
             opt=dict(model=model,method="moment",moment_style=style,
-                data=ROOT/("examples/lupus/data.json" if model=="lupus_logistic" else "examples/nig/data.json"),
+                data=ROOT/("examples/preset/lupus.json" if model=="lupus_logistic" else "examples/preset/midge.json"),
                 location=[1,2],step=.5,candidates=[-1,0,1],reps=3,details="candidates")
             with self.subTest(model=model,style=style),tempfile.TemporaryDirectory() as tmp:
                 root=Path(tmp)
@@ -74,7 +74,7 @@ class GeneralReuse(unittest.TestCase):
                                    for name in ["reference","reuse"]))
 
     def test_adapter_and_targets_contract(self):
-        cfg=ROOT/"examples/easy/regression/portable.yaml"
+        cfg=ROOT/"examples/general/adapter.yaml"
         f=epss(config=cfg,targets=["beta0","beta1"],reps=2)
         for t in f.target:
             self.assertEqual(f[f.target==t].epss.iloc[0],epss(config=cfg,target=t,reps=2).epss.iloc[0])
@@ -84,7 +84,7 @@ class GeneralReuse(unittest.TestCase):
             epss(config=cfg,targets=["beta0"],target="beta0")
 
     def test_nig_group_must_not_shorten_a_marginal_grid(self):
-        opts = dict(data=ROOT/"examples/nig/data.json",model="nig",method="moment",reps=20,seed=3)
+        opts = dict(data=ROOT/"examples/preset/midge.json",model="nig",method="moment",reps=20,seed=3)
         for targets in (["mu","sigma2"], ["sigma2","mu"]):
             with self.subTest(targets=targets), patch.object(PosteriorProvider,"fit",side_effect=AssertionError("unexpected fit")):
                 with self.assertRaisesRegex(ValueError,"different automatic") as error:

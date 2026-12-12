@@ -5,11 +5,13 @@ Use the same `epss()` interface with your own Stan model. Install [BridgeStan or
 ```python
 from priorlens import epss
 
-result = epss(config="examples/easy/regression/joint3.yaml")
+result = epss(config="examples/general/joint3.yaml")
 print(result[["target", "epss", "mean_min_loss"]])
 ```
 
-The [example YAML](../examples/easy/regression/joint3.yaml) pairs the Stan file, data, and two prior dictionaries. Use [the NUTS example](../examples/easy/regression/joint3_nuts.yaml) to change the sampler. An implementation using a [Python adapter](../examples/custom_2d/adapter.py) is also available in the [portable example](../examples/easy/regression/portable.yaml).
+The [joint example](../examples/general/joint3.yaml) uses BridgeStan. Switch to [NUTS](../examples/general/joint3_nuts.yaml) to fit the same cubic model with CmdStan.
+
+For a single slope, compare the [direct Stan call](../examples/general/linear.yaml) with the [adapter configuration](../examples/general/adapter.yaml). Both use the same [linear model](../examples/general/linear.stan) and [data](../examples/general/data.json). The [Python adapter](../examples/general/adapter.py) also supports [curvature matching](../examples/general/curvature.yaml).
 
 The [shared parameter reference](preset.md) covers data/config, targets, prior sweeps, candidate sizes, method options and output. The headings below cover settings specific to custom models.
 
@@ -91,4 +93,4 @@ Map scalar Stan parameters to fixed finite natural-scale bounds, for example `{"
 
 Read posterior diagnostic summaries and the resolved settings in `result.attrs["settings"]`. For importance sampling, inspect importance ESS, largest weight and split-sample diagnostics. For NUTS, check R-hat, bulk/tail ESS and divergences. Separately vary match budgets such as paths, cloud size or projections, and compare the leading candidate losses. Successful fits do not establish posterior propriety, especially on small or empty retained samples.
 
-To fit a model without calculating EPSS, use `priorlens posterior` with the separate [posterior-only YAML](../examples/lupus_stan/posterior.yaml). See [advanced entry points](architecture.md#advanced-entry-points).
+To fit a model without calculating EPSS, use `priorlens posterior` with the separate [posterior-only YAML](../examples/advanced/lupus/posterior.yaml). See [advanced entry points](architecture.md#advanced-entry-points).

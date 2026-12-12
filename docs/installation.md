@@ -25,6 +25,26 @@ The base install is enough for the [quick start](../README.md#quick-start) and
 the built-in models. In PowerShell, use `.\.venv\Scripts\python.exe` to run
 examples.
 
+## Interactive tutorial
+
+From the repository root, use the virtual environment above. The teaching extra installs PriorLens, JupyterLab and an IPython kernel together.
+
+**Linux, macOS, or WSL**
+
+```bash
+python -m pip install ".[teaching]"
+python -m jupyterlab examples/priorlens_tutorial.ipynb
+```
+
+**Windows PowerShell**
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install ".[teaching]"
+.\.venv\Scripts\python.exe -m jupyterlab examples/priorlens_tutorial.ipynb
+```
+
+In the [tutorial](../examples/priorlens_tutorial.ipynb), select **Restart Kernel and Run All Cells**. The main analysis runs offline with up to four workers and includes the data. To run the optional slope comparison, complete the [BridgeStan setup](#bridgestan-importance-sampling) in the same environment, then set `RUN_STAN = True` in the final cell.
+
 ## Windows limitations
 
 - **Native Windows:** the base install and built-in `epss()` examples do not require Unix file locks. The advanced manifest worker (`priorlens run`, `run-task` and `run-task-group`) and the advanced provider's shared CmdStan compilation cache use `fcntl`, which is not available on native Windows. These paths can fail even with a single worker.
@@ -71,7 +91,7 @@ python -c "import cmdstanpy; print(cmdstanpy.cmdstan_path())"
 
 To reuse an existing CmdStan installation, install the `.[stan]` extra, set
 `CMDSTAN` to the installation directory, and run the path check. See the
-[NUTS example](../examples/easy/regression/joint3_nuts.yaml) and the
+[NUTS example](../examples/general/joint3_nuts.yaml) and the
 [CmdStanPy installation guide](https://mc-stan.org/cmdstanpy/installation.html).
 
 To use both backends, run both setups in the same virtual environment. Some

@@ -4,8 +4,9 @@ import tempfile
 import unittest
 import numpy as np
 import pandas as pd
+import yaml
 
-from priorlens import validate,run,TargetSpec
+from priorlens import validate, validate_posterior, run, TargetSpec
 from priorlens.execution.workflows import run_risk_summary
 from priorlens.execution.experiments import load_spec,model_for
 from priorlens.inference.provider import PosteriorProvider
@@ -14,17 +15,23 @@ ROOT=Path(__file__).resolve().parents[1]
 
 
 class PublicReleaseTests(unittest.TestCase):
-    def test_all_generic_examples_validate(self):
-        for p in sorted((ROOT/'examples').glob('*/*.yaml')):
-            import yaml
-            if yaml.safe_load(p.read_text()).get('workflow') == 'posterior':
-                from priorlens import validate_posterior
-                self.assertEqual(validate_posterior(p)['status'], 'valid')
-                continue
-            with self.subTest(path=str(p.relative_to(ROOT))):self.assertGreater(len(validate(p)),0)
+    def test_example_configs(self):
+        for path in sorted((ROOT / "examples").rglob("*.yaml")):
+            with self.subTest(path=path.relative_to(ROOT)):
+                spec = yaml.safe_load(path.read_text(encoding="utf-8"))
+                if spec.get("workflow") == "posterior":
+                    self.assertEqual(validate_posterior(path)["status"], "valid")
+                elif "schema_version" in spec:
+                    self.assertTrue(validate(path))
+                else:
+                    # Check compact configs without requiring a Stan installation.
+                    for key in ("data", "stan", "adapter"):
+                        if isinstance(spec.get(key), str):
+                            source = path.parent / spec[key]
+                            self.assertTrue(source.is_file(), str(source))
 
     def test_custom_is_against_gaussian_oracle(self):
-        spec=load_spec(ROOT/'examples/custom_2d/importance.yaml')
+        spec=load_spec(ROOT/'examples/advanced/regression.yaml')
         model=model_for(spec);data=model.validate_data(spec['data']);prior=spec['priors']['interest']
         post=PosteriorProvider(model,spec['inference']).fit(data,prior,1469)
         x=np.column_stack([np.ones(len(data['y'])),data['x']]);s=model.sigma
@@ -64,9 +71,9 @@ class PublicReleaseTests(unittest.TestCase):
 
     def test_public_yaml_run_and_pdf_examples(self):
         from priorlens import epss
-        examples = ROOT / "examples/easy/realdata"
-        self.assertAlmostEqual(epss(config=examples/"schools_coverage.yaml").epss[0], 5.746, places=12)
-        cfg = examples/"logistic_curvature.yaml"
+        examples = ROOT / "examples/preset"
+        self.assertAlmostEqual(epss(config=examples/"eight_schools.yaml").epss[0], 5.746, places=12)
+        cfg = examples/"lupus.yaml"
         self.assertAlmostEqual(epss(config=cfg).epss[0], 6.881167574474372, places=12)
         self.assertEqual(run(cfg).epss.tolist(), epss(config=cfg).epss.tolist())
 
