@@ -1,12 +1,27 @@
 ![PriorLens — Quantify Bayesian prior impact.](docs/assets/priorlens-readme.svg)
 
-PriorLens measures the effect of a target prior relative to a baseline. It reports that effect in units of observations as an effective prior sample size (EPSS).
+# How many observations is a prior worth?
+
+PriorLens measures the impact of a target prior relative to a baseline prior. It reports that impact in units of observations as an effective prior sample size (EPSS).
+
+- Access **six matching methods** through one Python function, `epss()`.
+- Choose from **seven built-in models**, including conjugate families and Eight Schools.
+- Bring your own **Stan model** and fit it with importance sampling or MCMC.
+
+[Interactive tutorial](examples/priorlens_tutorial.ipynb) · [Installation](docs/installation.md) · [Methods](docs/methods.md) · [Preset API](docs/preset.md) · [General API](docs/general.md)
+
+**New to PriorLens?** The tutorial shows how shifting a prior mean changes EPSS and compares three methods on Eight Schools. Browse the saved results on GitHub or [run the notebook locally](docs/installation.md#interactive-tutorial) in about 15 minutes on four cores. Only the optional final cell needs BridgeStan.
 
 ## Install
 
-Use Python 3.10 or later. If you do not already have a checkout, clone it with
-`git clone https://github.com/cfzark/PriorLens.git` and enter it with
-`cd PriorLens`. Run the commands below from that directory.
+PriorLens requires **Python 3.10 or later**. Clone the repository if you haven't already, then run the setup commands from its root.
+
+```bash
+git clone https://github.com/cfzark/PriorLens.git
+cd PriorLens
+```
+
+Check `python3 --version` on Linux, macOS or WSL, or `python --version` in PowerShell. The virtual environment uses that interpreter. To select an installed Python 3.12, replace the first command below with `python3.12 -m venv .venv` on Unix or `py -3.12 -m venv .venv` on Windows with the Python launcher.
 
 **Linux, macOS, or WSL**
 
@@ -25,71 +40,53 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m priorlens epss --help
 ```
 
-Use the PowerShell interpreter above for the built-in `epss()` examples. For the advanced task runner or custom Stan, see [Windows limitations](docs/installation.md#windows-limitations).
+In PowerShell, use `.\.venv\Scripts\python.exe` for the examples below. See [Windows limitations](docs/installation.md#windows-limitations) for custom Stan models and advanced workflows.
 
 ## Quick start
 
-Generate 20 observations and compare two priors for their mean. The preset assumes a known observation SD of 1. At `location=0`, the target prior is normal with mean 0 and variance 0.2; the baseline is flat on [−10⁶, 10⁶].
+How much does the prior mean matter if the prior variance stays fixed? Generate 20 standard normal observations and compare three normal priors for the population mean. Each has variance 0.2. The model assumes a known observation SD of 1 and uses a flat baseline prior on [−10⁶, 10⁶].
 
 ```python
 import numpy as np
 from priorlens import epss
 
-y = np.random.default_rng(42).normal(0, 1, size=20)
-result = epss({"y": y.tolist()}, model="normal_known", method="coverage", location=0, seed=42)
+y = np.random.default_rng(42).normal(size=20)
+result = epss(
+    {"y": y.tolist()},
+    model="normal_known",
+    method="coverage",
+    location_grid=[-1, 0, 1],
+    seed=42,
+)
 print(result[["location", "epss"]])
 ```
 
-Here the EPSS is **+4.7 observations**: on average, the best coverage match used 4.7 fewer observations under the target prior than under the baseline.
+| Prior mean | EPSS (observations) |
+| ---: | ---: |
+| −1 | +2.75 |
+| 0 | +4.70 |
+| 1 | +2.43 |
 
-Try changing one option at a time:
+For these data, the prior centered at zero has the largest EPSS of the three. **+4.70** means that, over 100 deletion paths, the best coverage match used 4.70 fewer observations on average under the target prior than under the baseline.
 
-- Replace `location=0` with `location_grid=[-1, 0, 1]` to compare three prior means.
-- Use `method=["coverage", "wasserstein"]` for one result per method and prior setting.
-- Set `candidates=[0, 1, 2, 3]` to try deleting at most three observations with coverage matching; `reps=500` sets the number of deletion paths.
+Try `method=["coverage", "wasserstein"]` to compare two methods at each prior mean. See [how the methods differ](docs/methods.md) for the sign conventions and matching rules.
 
 ## Examples
 
-Start with the [PriorLens tutorial](examples/priorlens_tutorial.ipynb). The saved plots show how moving a normal prior changes EPSS and how three methods compare on Eight Schools. [Run it locally](docs/installation.md#interactive-tutorial) in about 15 minutes on four cores. Only the optional last cell needs BridgeStan.
+Run `python -m examples.conjugate` for a quick [Gaussian, binomial and Poisson demo](examples/conjugate.py).
 
-For a quick terminal demo, run `python -m examples.conjugate` to compare [Gaussian, binomial and Poisson models](examples/conjugate.py).
-
-| Choose a starting point | What to try |
+| Starting point | What to try |
 | --- | --- |
-| [Preset](examples/preset/) | Fit [Midge](examples/preset/midge.yaml), [Eight Schools](examples/preset/eight_schools.yaml) or [Lupus](examples/preset/lupus.yaml) with a built-in model. |
-| [General](examples/general/) | Match a [single slope](examples/general/linear.yaml) or [three coefficients jointly](examples/general/joint3.yaml) in Stan. |
-| [Advanced](examples/advanced/) | Customize resampling with a [Python adapter](examples/advanced/adapter.py). Start with [one slope](examples/advanced/adapter.yaml) or [compare multiple targets](examples/advanced/regression.yaml). |
-
-### Use a built-in model
-
-```python
-from priorlens import epss
-
-schools = epss(config="examples/preset/eight_schools.yaml")  # marginal log heterogeneity
-logistic = epss(config="examples/preset/lupus.yaml")  # marginal slope
-```
-
-At half-t scale 6, coverage matching gives **+5.746 schools** over 500 paired deletion paths. At slope prior location 3, analytic curvature matching gives **6.8812 patients**.
+| [Preset](examples/preset/) | Compare three methods on [Midge](examples/preset/midge.yaml), measure the effect of a scale prior in [Eight Schools](examples/preset/eight_schools.yaml), or match slope curvature in [Lupus](examples/preset/lupus.yaml). |
+| [General](examples/general/) | Use Stan to match [one slope](examples/general/linear.yaml) or [three coefficients jointly](examples/general/joint3.yaml). |
+| [Advanced](examples/advanced/) | Customize resampling with a [Python adapter](examples/advanced/adapter.py) or compare [multiple targets](examples/advanced/regression.yaml). |
 
 ### Use your own Stan model
 
-The same function takes a YAML file. This cubic Gaussian regression example computes **one joint EPSS** for the intercept, linear and cubic coefficients. The quadratic coefficient remains in the fitted model.
-
-After the [BridgeStan setup](docs/installation.md#bridgestan-importance-sampling), run this from the repository root:
-
-```python
-from priorlens import epss
-
-result = epss(config="examples/general/joint3.yaml")
-print(result[["epss"]])
-```
-
-The [YAML](examples/general/joint3.yaml) points to the [Stan model](examples/general/polynomial.stan) and [data](examples/general/data.json), defines both priors and names the three coefficients to match. It uses importance sampling and two deletion paths for a quick demonstration. Increase the number of paths for analysis.
+After [setting up BridgeStan](docs/installation.md#bridgestan-importance-sampling), try `epss(config="examples/general/linear.yaml")`. Adapt the [Stan model](examples/general/linear.stan), [data](examples/general/data.json) and [prior settings](examples/general/linear.yaml) to your regression.
 
 ## Documentation
 
-- [Methods](docs/methods.md) explains what each EPSS method measures.
-- [Preset parameters](docs/preset.md) covers built-in models and options shared by both modes.
-- [General parameters](docs/general.md) covers custom Stan models and Python adapters.
-- [Installation](docs/installation.md) covers the Python environment and optional Stan backends.
-- [Architecture](docs/architecture.md) maps the implementation and advanced commands.
+- [Methods](docs/methods.md) explains what each EPSS estimate measures.
+- [Preset API](docs/preset.md) and [General API](docs/general.md) cover built-in and custom models.
+- [Architecture](docs/architecture.md) describes the implementation and advanced workflows.

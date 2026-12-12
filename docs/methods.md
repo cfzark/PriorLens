@@ -2,16 +2,18 @@
 
 PriorLens compares a target prior and a baseline for a specified model, observed dataset and posterior target. A target can be one marginal or a joint set of coordinates. Keep the target transformation, candidate grid and comparison rule visible when interpreting an EPSS. The same prior pair can produce different curves because the methods compare different objects.
 
-## Candidate grids
+<a name="candidate-grids"></a>
 
-| Key | Discrepancy and compared objects | Meaning of candidate m |
-|---|---|---|
-| `coverage` | Reciprocal 95% credible-region coverage between two posteriors. | Delete m observed units from one arm. |
-| `wasserstein` | Scalar W2 or joint sliced W2 between two posteriors. | Add m predictive units to one arm. |
-| `moment` | Difference between risks about a common reference. | Reimherr: baseline size N+m. Wiesenfarth: target size N−m. |
-| `lin` | KL from the observed baseline posterior to a target posterior based on fresh data. | Signed m, with fresh target size N−m. |
-| `clarke` | KL from a candidate baseline posterior to the unupdated target prior. | Positive size of a multiset of observed rows. |
-| `curvature` | Difference between curvature information under the target prior and expected curvature under a weak-prior posterior. | Nonnegative size of a hypothetical dataset. |
+## Methods at a glance
+
+| Key | Discrepancy and compared objects | Meaning of candidate m | EPSS |
+|---|---|---|---|
+| `coverage` | Reciprocal 95% credible-region coverage between two posteriors. | Delete m observed units from one arm. | Signed |
+| `wasserstein` | Scalar W2 or joint sliced W2 between two posteriors. | Add m predictive units to one arm. | Signed |
+| `moment` | Difference between risks about a common reference. | Reimherr: baseline size N+m. Wiesenfarth: target size N−m. | Signed |
+| `lin` | KL from the observed baseline posterior to a target posterior based on fresh data. | Signed m, with fresh target size N−m. | Signed |
+| `clarke` | KL from a candidate baseline posterior to the unupdated target prior. | Positive size of a multiset of observed rows. | Positive |
+| `curvature` | Difference between curvature information under the target prior and expected curvature under a weak-prior posterior. | Nonnegative size of a hypothetical dataset. | Nonnegative |
 
 For user options, see [Preset parameters](preset.md) and [General parameters](general.md). A finite-grid endpoint is the best available candidate in that grid. Reporting a small signed mean also leaves open whether individual paths selected large values with opposite signs.
 

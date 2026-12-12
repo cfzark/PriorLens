@@ -1,98 +1,198 @@
 # General mode: custom models
 
-Use the same `epss()` interface with your own Stan model. Install [BridgeStan or CmdStan](installation.md) first. This example compares the intercept, linear and cubic coefficients as one joint target. It uses two coverage paths as an interface check.
+Use `epss()` with a Stan model when each observation is one row. Add a [Python adapter](#adapter) if you need to resample groups, customize predictions or check posterior propriety before redrawing a path. See [Preset API](preset.md) for shared options such as candidate sizes, paths and output files.
+
+[Model and data](#model-and-data) · [Priors and targets](#priors-and-targets) · [Posterior fitting](#posterior-fitting) · [Method requirements](#method-requirements) · [Check the result](#check-the-result)
+
+## Compare two priors for a slope
+
+After [setting up BridgeStan](installation.md#bridgestan-importance-sampling), run this example from the repository root. It fits a [linear regression](../examples/general/linear.stan) to [six observations](../examples/general/data.json) with known observation SD 1. The target prior puts a normal distribution with mean 1 and SD 1 on the slope. The baseline uses mean 0 and SD 5.
 
 ```python
 from priorlens import epss
 
-result = epss(config="examples/general/joint3.yaml")
-print(result[["target", "epss", "mean_min_loss"]])
+result = epss(
+    data="examples/general/data.json",
+    stan="examples/general/linear.stan",
+    row_fields=["y", "x"],
+    target="beta[2]",
+    interest={"prior_loc": [0, 1], "prior_sd": [2, 1]},
+    baseline={"prior_loc": [0, 0], "prior_sd": [5, 5]},
+    field="prior_loc.1",
+    method="coverage",
+    candidates=[0, 1, 2, 3, 4, 5],
+    reps=24,
+    seed=42,
+)
+print(result[["target", "location", "epss", "mean_min_loss"]])
 ```
 
-The [joint example](../examples/general/joint3.yaml) uses BridgeStan. Switch to [NUTS](../examples/general/joint3_nuts.yaml) to fit the same cubic model with CmdStan.
+In the example run, the signed EPSS was **+1.00**. Across the 24 paths, the best coverage match used one fewer observation on average under the target prior. Both the slope and intercept priors change in this comparison.
 
-For a single slope, use the [linear regression configuration](../examples/general/linear.yaml). It pairs the [Stan model](../examples/general/linear.stan) with the [data](../examples/general/data.json) and sets `row_fields: [y, x]` to keep each response and predictor together during resampling.
+The [short YAML example](../examples/general/linear.yaml) uses the same data and priors with only three paths and deletion sizes 0 and 1. Run it with `epss(config="examples/general/linear.yaml")` to check your setup. Paths in YAML are relative to the file. Explicit Python arguments override the configuration.
 
-The [shared parameter reference](preset.md) covers data/config, targets, prior sweeps, candidate sizes, method options and output. The headings below cover settings specific to custom models.
+## Model and data
 
-## `stan`
+### `stan`
 
-Path to a self-contained `.stan` file. Use fixed-dimensional parameters, including when the number of observations changes. With the direct row interface, `data` includes `y` and the aligned covariates, and PriorLens passes `N` for the candidate data size. Use [`row_fields`](#row_fields) for any other per-row arrays.
+Pass a self-contained `.stan` file. For direct Stan, omit `model` and supply `data`, `stan`, `target` (or `targets`), `interest`, `baseline` and `field`. Curvature alone uses [`epsilon_prior`](#epsilon_prior) in place of `baseline`. Keep the names and dimensions of the parameters fixed as the number of observations changes.
 
-## `adapter`
+### `row_fields`
 
-Optional path to a trusted Python file. For independent rows, `row_fields` is usually enough. Use an adapter to resample groups, customize predictive simulation or check posterior propriety before redrawing a path.
+List all observation-level arrays, including `y`. PriorLens applies the same row indices to each array and supplies `N` for each fit. If `data` includes `N`, it must equal the original length of `y`.
 
-The [advanced regression example](../examples/advanced/adapter.yaml) uses a [Python adapter](../examples/advanced/adapter.py) with the same linear model and data. The adapter calls the slope `beta1`, which corresponds to Stan's `beta[2]`. You can also reuse it for [curvature matching](../examples/advanced/curvature.yaml) or [joint and marginal targets](architecture.md#running-a-configuration).
+| Input in the [regression example](../examples/general/linear.stan) | Where it belongs |
+| --- | --- |
+| Response `y` and predictor `x` | Include both in `data` and `row_fields`. Add any other aligned predictors to both. |
+| Known observation SD `sigma` | Include it in `data` only. It stays fixed across subsets. |
+| `prior_loc` and `prior_sd` | Supply them in the prior dictionaries. Keep these keys separate from `data`. |
 
-For a fit, the adapter exposes model identity and natural parameter names, row operations (`subset`, `append`), densities and parameter transformations. Predictive methods also use `simulate(theta, count, rng, design)`; moment methods need `check_target_moments`. A deterministic `check_posterior_admissibility` lets the path planner reject a whole inadmissible sequence. For curvature alone, the adapter supplies prior means, prior draws, log likelihood, log prior, and a pre-outcome design. The [loader](../priorlens/inference/provider.py) checks the appropriate contract.
+The default is `["y", "x"]` when `x` is present and `["y"]` otherwise. Use `workers=1` for direct Stan.
 
-## `model_options`
+### `adapter`
 
-A mapping passed to a custom adapter, with keys defined by that adapter. See the [built-in options](preset.md#model_options) when using a preset.
+Pass the path to a trusted Python file alongside `stan`. PriorLens calls `create_model(registration)` and uses the returned object's row operations and densities. The [regression adapter](../examples/advanced/adapter.py) implements the same regression in Python. Run `epss(config="examples/advanced/adapter.yaml")` with its [configuration](../examples/advanced/adapter.yaml).
 
-## `interest`
+<details>
+<summary>What a Python adapter must implement</summary>
 
-The target hyperparameters named in the Stan `data` block, for example `prior_loc` and `prior_sd`. Their keys must be separate from observed data. If sweeping one field, use the [shared `field` option](preset.md#field). Stan target indices such as `beta[2]` are one-based; hyperparameter array fields such as `prior_loc.1` are zero-based.
+| Operation | Attributes and methods |
+| --- | --- |
+| Model and data | `name`, `variables`, `dimension`, `unit`, `validate_data`, `validate_prior` |
+| Rows and densities | `subset`, `simulate(theta, count, rng, design)`, `loglik`, `logprior` |
+| Posterior fitting | `append`, `logkernel`, `to_unconstrained`, `from_unconstrained`, `stan_data`, `stan_draws`, `stan_parameters` |
+| Wasserstein or moment matching | `check_target_moments(data, prior, target, order)` must certify the requested moments. |
+| Whole-path redraws | `check_posterior_admissibility(data, prior)` must identify inadmissible subsets deterministically. |
+| Curvature | `prior_mean`, `draw_prior` and `curvature_design_fields`. A curvature-only adapter can omit the posterior fitting methods. |
 
-## `baseline`
+See the [adapter loader](../priorlens/inference/provider.py) and [batch regression example](architecture.md#running-a-configuration).
 
-The comparison prior, with the same hyperparameter field names as `interest`. For curvature alone, the comparison is to [`epsilon_prior`](#epsilon_prior).
+</details>
 
-## `row_fields`
+### `model_options`
 
-List all data arrays indexed by observation, including `y`. The default is `["y", "x"]` when `x` is present and `["y"]` otherwise. Each candidate subsets or resamples these arrays together. Constants and hyperparameters stay fixed.
+A mapping passed to the adapter as `registration["options"]`. For example, the regression adapter reads `model_options={"sigma": 1.0}`. In direct Stan, pass fixed inputs such as `sigma` in `data`.
 
-## `stan_backend`
+## Priors and targets
 
-`"importance"` (default) uses BridgeStan and PriorLens importance sampling. `"nuts"` calls CmdStan NUTS. Applies to direct Stan without an adapter. Coverage-only NUTS uses CmdStan alone; other method calls may also use BridgeStan for parameter information, generated responses or density evaluation.
+### `interest`
 
-## `nuts_options`
+For direct Stan, use the hyperparameter names in the Stan `data` block. With an adapter, use the names it accepts. The [`target`](preset.md#target) selects the posterior quantity to compare. The [`field`](preset.md#field) selects the prior hyperparameter to vary and is required even for a single setting.
 
-Mapping used with `stan_backend="nuts"`. Defaults are `chains=4`, `parallel_chains=1`, `warmup=500`, `sampling=1000`, `adapt_delta=0.95`, `max_treedepth=12`, `stan_min_ess=400`, and `thin=1`. Use at least two chains and inspect the fit diagnostics before interpreting the EPSS.
+| Argument | Direct Stan | Regression adapter |
+| --- | --- | --- |
+| Prior means for intercept and slope | `"prior_loc": [0, 1]` | `"loc": [0, 1]` |
+| Slope as the posterior target | `target="beta[2]"` | `target="beta1"` |
+| Prior mean of the slope | `field="prior_loc.1"` | `field="loc.1"` |
+| Three prior means to compare | `location_grid=[-1, 0, 1]` | `location_grid=[-1, 0, 1]` |
 
-## `sobol_power`
+Stan parameter indices start at **1**. Indices in `field` start at **0**. Both `beta[2]` and `prior_loc.1` refer to the slope in the example.
 
-Importance-sampling budget: integer 5–24 specifying `2**sobol_power` nodes. The compact default is 12 for direct Stan and 15 for an adapter. A larger budget can help when weights concentrate. [`posterior_draws`](preset.md#posterior_draws) controls comparison points separately.
+For a joint posterior, the [cubic regression example](../examples/general/joint3.yaml) uses `target=["beta[4]", "beta[1]", "beta[2]"]`. The fit includes all four coefficients and compares the cubic term, intercept and slope jointly. Use [`targets`](preset.md#targets) for separate estimates with coverage, Wasserstein or moment matching.
 
-## `projections`
+### `baseline`
 
-Positive number of projection directions for custom-model sliced Wasserstein matching (default 64). Vary this budget when the best candidate losses are close.
+Supply the comparison prior with the same hyperparameter keys as `interest`. To isolate the slope prior's effect in the opening example, change the baseline to `{"prior_loc": [0, 0], "prior_sd": [2, 5]}`. This gives both intercept priors mean 0 and SD 2.
 
-## `stan_response`
+### `truncation`
 
-Name of a vector or array in `generated quantities`; default `"y_rep"`. When a method needs predictions, PriorLens resamples a whole predictor row, then requests a fresh scalar response conditional on that row and the supplied parameter. The generator must not depend on observed `y`. Observed-row deletion and Clarke enumeration do not use this generator.
+For direct Stan, narrow the support of named scalar `real` parameters for both priors and all fits. For example, `{"alpha": [-12, 12]}` works for `real alpha;`. Bounds must be finite and can only narrow literal Stan bounds. Vector entries such as `beta[2]` are unsupported. Check propriety under the resulting model.
 
-## `stan_response_placeholder`
+## Posterior fitting
 
-Dummy response supplied in `y` during predictive generation, default 0. Use a legal placeholder when the response data block excludes zero.
+### `stan_backend`
 
-## `stan_finite_moments`
+Choose the backend for direct Stan calls. In the [installation guide](installation.md#stan-toolchain), complete the compiler setup and the steps for each required tool.
 
-Declare moment existence for the target on every relevant candidate dataset. Use `2` for Wasserstein or losses that need second moments, and `1` only when the rule needs first moments alone. With the default `0`, no moments are asserted. The declaration is a modeling assumption; sampler diagnostics do not establish it.
+| `stan_backend` | Required tools | Example or usage |
+| --- | --- | --- |
+| `"importance"` (default) | BridgeStan | [Joint comparison](../examples/general/joint3.yaml) |
+| `"nuts"` with coverage alone | CmdStan and CmdStanPy | [Same comparison with NUTS](../examples/general/joint3_nuts.yaml) |
+| `"nuts"` with any other method | CmdStan, CmdStanPy and BridgeStan | BridgeStan supplies parameter names and, as needed, predictions or densities. |
 
-## `stan_prior_mean_field`
+When switching to NUTS, remove `sobol_power` from the YAML. The two joint configurations above use only two paths to check the interface. For an adapter, omit `stan_backend` and `nuts_options`. The compact adapter interface uses importance sampling for posterior fits.
 
-For direct Stan curvature, name the hyperparameter field containing the exact full prior mean in natural-coordinate order. The target and weak priors must share that finite mean. The model must also allow `N=0` with the proper prior kernel.
+### `sobol_power`
 
-## `epsilon_prior`
+For importance sampling, an integer from 5 to 24 sets the number of nodes per fit to `2**sobol_power`. The defaults are 12 for direct Stan and 15 for adapters. Increase it if a few nodes carry most of the weight.
 
-Required for custom curvature. Supply a proper weak prior as a mapping or JSON/YAML file. It must have the same finite full mean as `interest`. Supply this separately from any posterior-matching baseline.
+### `nuts_options`
 
-## `epsilon_field`
+Pass a dictionary with `stan_backend="nuts"`. For example, `nuts_options={"chains": 4, "parallel_chains": 2}` runs two chains at a time within each fit. Keep `workers=1`.
 
-The weak-prior field to vary alongside the target prior in a location sweep, for example `"loc.1"`. Use it to keep the two full prior means aligned across the sweep.
+<details>
+<summary>NUTS defaults and constraints</summary>
 
-## `curvature_step`
+| Option | Default | Meaning |
+| --- | ---: | --- |
+| `chains` | 4 | At least two chains per fit |
+| `parallel_chains` | 1 | Concurrent chains, up to `chains` |
+| `warmup` | 500 | Warmup iterations per chain |
+| `sampling` | 1000 | Post-warmup iterations per chain |
+| `adapt_delta` | 0.95 | Target acceptance probability strictly between 0 and 1 |
+| `max_treedepth` | 12 | Maximum tree depth |
+| `stan_min_ess` | 400 | Minimum bulk and tail effective sample sizes |
+| `thin` | 1 | Keep every nth draw per chain after diagnostics, with n at most `sampling` |
 
-Positive finite-difference spacing on the natural scale. Pass one number or one per full model parameter. The default uses a parameter-scale-dependent step. Check sensitivity to the spacing and `reps` before interpreting a custom curvature estimate.
+</details>
 
-## `truncation`
+## Method requirements
 
-Map scalar Stan parameters to fixed finite natural-scale bounds, for example `{"beta1": [-12, 12]}`. This changes the Stan parameter declarations for both priors and all subsets before fitting. It supports unrestricted or literal-bounded scalar `real` declarations in direct Stan. Check that the resulting prior and required posteriors are proper.
+Start with [coverage](methods.md#coverage) to check the model and data. The table below applies to direct Stan. With an adapter, implement prediction and moment checks in Python and omit the `stan_*` options. See [shared options](preset.md#method-options) for estimators and matching rules.
+
+| `method` | What the model needs | Additional settings |
+| --- | --- | --- |
+| `coverage` | Posteriors on observed subsets. No predictive generator is needed. | Use the default central regions or set [`cp_region`](preset.md#cp_region). |
+| `wasserstein` | [Generated responses](#stan_response) and finite second moments | [`stan_finite_moments=2`](#stan_finite_moments) and optional [`projections`](#projections) for joint targets |
+| `moment` | Finite moments. Likelihood sampling also needs generated responses. | `stan_finite_moments=2` for posterior MSE or at least `1` for squared mean error |
+| `lin` | Generated responses and a continuous, full-dimensional target | `lin_estimator="knn"` |
+| `clarke` | A proper target prior at `N=0` and a continuous, full-dimensional target | `clarke_estimator="knn"` and positive sizes such as `candidates=[1, 2]`. Enumeration grows quickly. |
+| `curvature` | Generated responses, a proper prior at `N=0` and a known full prior mean | [`stan_prior_mean_field`](#stan_prior_mean_field) and [`epsilon_prior`](#epsilon_prior) |
+
+### `stan_response`
+
+Name the vector or array in `generated quantities` that produces one new response per row. The default is `"y_rep"`. PriorLens resamples complete predictor rows with replacement and asks Stan to simulate responses given the parameters. The generator must be independent of the supplied `y` values. See [linear.stan](../examples/general/linear.stan).
+
+### `stan_response_placeholder`
+
+Dummy value for `y` during prediction, default `0`. Choose a legal value if the response declaration excludes zero.
+
+### `stan_finite_moments`
+
+Declare the highest order you can justify for every required posterior target across the candidate datasets. Use `0` (default) for no declaration, `1` for finite first moments or `2` for finite second moments. Sampling diagnostics cannot establish moment existence.
+
+### `projections`
+
+A positive integer controlling the number of directions for joint sliced Wasserstein distance, default 64. Increase it to check whether closely ranked candidates change order.
+
+### `stan_prior_mean_field`
+
+For direct Stan curvature, name the field containing the exact prior mean of **all** parameters in natural-coordinate order. In the regression example, use `stan_prior_mean_field="prior_loc"`. Choose natural or linearly scaled target coordinates. Curvature evaluates the selected block with nuisance parameters fixed at their prior means.
+
+### `epsilon_prior`
+
+Supply a proper weak prior as a dictionary or a JSON/YAML file for custom curvature. It must share the full finite mean of `interest`. The [adapter example](../examples/advanced/curvature.yaml) keeps the same intercept and slope means and increases both prior SDs.
+
+### `epsilon_field`
+
+During a sweep, vary this weak-prior field alongside `field` to keep the two means aligned. Use `"prior_loc.1"` for the direct regression or `"loc.1"` for the adapter.
+
+### `curvature_step`
+
+Positive finite-difference spacing on the natural scale. Supply one number or one per full model parameter. The default scales with the prior mean of each parameter. Check sensitivity to both the spacing and `reps`.
 
 ## Check the result
 
-Read posterior diagnostic summaries and the resolved settings in `result.attrs["settings"]`. For importance sampling, inspect importance ESS, largest weight and split-sample diagnostics. For NUTS, check R-hat, bulk/tail ESS and divergences. Separately vary match budgets such as paths, cloud size or projections, and compare the leading candidate losses. Successful fits do not establish posterior propriety, especially on small or empty retained samples.
+For the opening direct Stan example, inspect the fit diagnostics and the sample sizes actually searched.
 
-To fit a model without calculating EPSS, see [posterior fitting](architecture.md#posterior-fitting).
+```python
+settings = result.attrs["settings"]
+print(settings["stan_fit_diagnostics"])
+print(settings["candidates"])
+```
+
+- **Importance sampling.** Check `min_importance_ess`, `max_importance_weight` and `max_split_mean_sd_error` across fits.
+- **NUTS.** Check `max_rhat`, `min_ess_bulk`, `min_ess_tail`, `divergences` and `max_treedepth_hits`.
+- **EPSS stability.** Increase [`reps`](preset.md#reps) to check path variability. Vary [`posterior_draws`](preset.md#posterior_draws) where the comparison uses sampled points. [Save candidate losses](preset.md#details) to inspect near ties or frequent selections at the search boundary.
+
+Check posterior propriety separately, especially for small or empty datasets. To fit a model without calculating EPSS, see [posterior fitting](architecture.md#posterior-fitting).

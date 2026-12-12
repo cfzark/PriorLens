@@ -1,6 +1,10 @@
 # Preset mode: built-in models
 
-Start here if one of the built-in models matches your data. This page is also the reference for options shared with [General mode](general.md). Each heading names a Python or compact YAML parameter. Consult `priorlens epss --help` for the CLI flags.
+Use `epss()` with one of seven built-in models. Python and compact YAML use the same parameter names. [General mode](general.md) shares many of these options. For command-line flags, run `priorlens epss --help`.
+
+[Data and model](#data-and-model) · [Priors and grids](#priors-and-grids) · [Search and budget](#search-and-budget) · [Result files](#result-files) · [Method options](#method-options)
+
+From the repository root, compare three prior means on the same eight [Gaussian observations](../examples/preset/gaussian.json). The prior variance stays fixed at 0.2.
 
 ```python
 from priorlens import epss
@@ -10,16 +14,15 @@ result = epss(
     model="normal_known",
     method="coverage",
     location_grid=[-1, 0, 1],
-    candidates=[0, 1, 2],
     reps=100,
     seed=42,
 )
 print(result[["location", "epss", "mean_min_loss"]])
 ```
 
-The result is a pandas DataFrame with one row per method, target and prior setting. Read the resolved settings in `result.attrs["settings"]`. In coverage matching, positive EPSS means fewer observations were retained under the target prior. An average near zero can come from opposing signed selections. Check `mean_min_loss` for how closely the selected posteriors matched. See [comparisons and signs](methods.md).
+The returned pandas DataFrame has one row per method, target and prior setting. At `location=0`, the estimated EPSS is **+4.96**. Across 100 deletion paths, the best coverage match used 4.96 fewer observations on average under the target prior than under the baseline.
 
-[Data and model](#data-and-model) · [Priors and grids](#priors-and-grids) · [Search and budget](#search-and-budget) · [Result files](#result-files) · [Method options](#method-options)
+Smaller `mean_min_loss` indicates a closer coverage match. Opposite signs can cancel in the average. See [how to interpret each method](methods.md) and inspect `result.attrs["settings"]` for the resolved settings.
 
 ## Data and model
 
@@ -33,17 +36,17 @@ Pass a compact YAML file. Keys use the same names as Python and paths inside the
 
 ### `model`
 
-Choose one of these preset names. You can override its priors or target independently.
+Choose a preset, then override its priors or target as needed. The [target](#target) identifies the posterior quantity to compare. The [field](#field) identifies the prior parameter that changes with `location`.
 
-| `model` | Default target | Target prior versus baseline |
-|---|---|---|
-| `normal_known` | `mu` | Normal mean 0, variance 0.2, versus flat on the default bounded interval. Observation SD 1. |
-| `beta_binomial` | `p` | Beta(3,3) versus uniform. One trial per row by default. |
-| `poisson_gamma` | `lambda` | Gamma(shape 4, rate 2) versus flat on the default bounded interval. |
-| `nig` | `mu` | Normal–inverse-gamma with `mu0=1.9`, `tau0_sq=1`, `kappa=0.5`, `eta=0.005` versus density proportional to 1/variance before bounding. |
-| `gaussian_scale` | `log_sigma` = log(sigma/10) | IG(epsilon,epsilon), epsilon=1, on variance versus half-t(4, scale 1000) on SD. Both use an independent Normal(0,25²) mean prior. |
-| `eight_schools` | `log_tau` = log(tau/10) | Half-t(4) on tau with scale 6 versus 25. Both use an independent Normal(0,25²) prior on mu. |
-| `lupus_logistic` | `beta1` | Independent t(7) priors. Both intercept priors have location 0 and scale 10. The slope uses location 3 and scale 2.5 versus location 0 and scale 1000. |
+| `model` | Default target | Default field | Target prior versus baseline |
+| --- | --- | --- | --- |
+| `normal_known` | `mu` | `mean` | Normal with mean 0 and variance 0.2 versus bounded flat. Observation SD 1. |
+| `beta_binomial` | `p` | `beta_mean` | Beta(3, 3) versus uniform. One trial per row. |
+| `poisson_gamma` | `lambda` | `gamma_mean` | Gamma(shape 4, rate 2) versus bounded flat. |
+| `nig` | `mu` | `mu0` | Normal–inverse-gamma with `mu0=1.9`, `tau0_sq=1`, `kappa=0.5`, `eta=0.005` versus density proportional to 1/variance before bounding. |
+| `gaussian_scale` | `log_sigma` = log(sigma/10) | `epsilon` | IG(1, 1) on variance versus half-t(4, scale 1000) on SD. Both use an independent Normal(0, 25²) mean prior. |
+| `eight_schools` | `log_tau` = log(tau/10) | `tau_scale` | Half-t(4) on tau with scale 6 versus 25. Both use an independent Normal(0, 25²) prior on mu. |
+| `lupus_logistic` | `beta1` | `loc.1` | Independent t(7) priors. Both intercept priors have location 0 and scale 10. The slope uses location 3 and scale 2.5 versus location 0 and scale 1000. |
 
 ### `model_options`
 
@@ -51,17 +54,39 @@ For `normal_known`, set `{"sigma": 2}` to use a known observation SD of 2. For `
 
 ### `method`
 
-Use `coverage` (default), `wasserstein`, `moment`, `curvature`, `clarke`, or `lin`. A list compares several methods in the supplied order. Check [method applicability, candidate meanings and ties](methods.md).
+The default is `"coverage"`. Pass a list such as `method=["coverage", "wasserstein"]` to compare methods in the supplied order. See [EPSS methods](methods.md) for signs, candidate meanings and ties.
+
+**Method availability**
+
+| Method | What to check before running |
+| --- | --- |
+| `coverage`, `wasserstein`, `moment` | All seven presets support these methods. They also support [multiple targets](#targets) when the model allows them. Wasserstein requires finite second moments. |
+| `lin` | Analytic KL supports the natural scalar parameter in `normal_known`, `beta_binomial` and `poisson_gamma`. See [Lin options](#lin) for kNN estimation. |
+| `clarke` | Analytic KL supports the natural scalar parameter in `normal_known` and `poisson_gamma`. The [kNN estimator](#clarke_estimator) supports full KL only. |
+| `curvature` | Use a conjugate prior for `normal_known`, `beta_binomial` or `poisson_gamma`, or use the [Lupus preset](../examples/preset/lupus.yaml). For `nig`, supply a joint mean and variance target and an NIG prior with `kappa > 2`. |
+
+**Lin and Clarke.** The default bounded baselines for `normal_known` and `poisson_gamma` are incompatible with analytic KL. Choose a [baseline and estimator](#baseline_truncation) together.
+
+**Scale comparisons.** For `gaussian_scale`, use coverage with central regions, Wasserstein or moment matching on the marginal log standard deviation. The same restrictions apply to `eight_schools` when either prior uses `ig_epsilon`.
 
 ### `target`
 
-A string selects a marginal (`"mu"`). A list selects one joint posterior (`["mu", "sigma2"]`). A dictionary such as `{"id": "log_sd", "coordinates": [{"variable": "sigma2", "transform": "log", "reference": 1, "scale": 2}]}` names a transformed target. Transforms are `identity`, `log`, `square`, and `logit`. `scale` divides the transformed coordinate, and `reference` is the reference inside the log. Joint distances and risk depend on these scales. For the marginal effect of a specific school, such as `theta[1]`, use the [school-specific manifest](architecture.md#school-specific-effects).
+Use `target` for one posterior comparison. A string selects a marginal and a list selects one joint target. For `model="nig"`, the following calls give these row counts per method and prior setting.
+
+| Python argument | Posterior comparison | EPSS estimates |
+| --- | --- | ---: |
+| `target="mu"` | Marginal posterior of the mean | 1 |
+| `target=["mu", "sigma2"]` | Joint posterior of the mean and variance | 1 |
+| `targets=["mu", "sigma2"]` | Separate marginal posteriors of the mean and variance | 2 |
+| `targets=["mu", "sigma2", ["mu", "sigma2"]]` | Both marginals and the joint target | 3 |
+
+For a transformed target, use a dictionary such as `{"id": "log_sd", "coordinates": [{"variable": "sigma2", "transform": "log", "reference": 1, "scale": 2}]}`. This computes log(sigma²)/2, the log standard deviation. Choose `identity`, `log`, `square` or `logit`. The log transform computes log(x/reference) and all transforms divide the result by `scale`. These scales affect joint distances and risks.
 
 ### `targets`
 
-A list of separate targets, for example `["mu", "sigma2", ["mu", "sigma2"]]`. Use this or `target`. Grouping is available for coverage, Wasserstein and moment matching. Targets share eligible fits, while losses and EPSS remain target-specific. Grouped moment matching uses the baseline-mean reference.
+Use `targets` instead of `target` for several comparisons in one call. Coverage, Wasserstein and moment matching can share posterior fits while computing a separate loss and EPSS for each target. Grouped moment matching uses the baseline-mean reference.
 
-If separate targets would use different automatic candidate grids, the call reports each grid and stops. Run the targets separately to keep their defaults, or pass an explicit `candidates` grid valid for all of them. This differs from `target=["mu", "sigma2"]`, a single joint target whose candidates must satisfy both coordinates' requirements.
+If the automatic grids differ across targets, the call reports each grid and stops. Run the targets separately or pass a common [candidate grid](#candidates) valid for every target.
 
 ---
 
@@ -69,33 +94,67 @@ If separate targets would use different automatic candidate grids, the call repo
 
 ### `interest`
 
-The target prior mapping. The preset supplies this when omitted. Supported dictionary forms include:
+Supply the target prior as a dictionary or omit it to use the [model default](#model). For example, compare two priors for the Gaussian mean, both centered at zero, with SDs of 1 and 10.
+
+```python
+from priorlens import epss
+
+result = epss(
+    "examples/preset/gaussian.json",
+    model="normal_known",
+    method="coverage",
+    interest={"family": "normal", "mean": 0, "sd": 1},
+    baseline={"family": "normal", "mean": 0, "sd": 10},
+    seed=42,
+)
+print(result[["target", "epss"]])
+```
 
 | Preset | Prior fields |
 |---|---|
-| Normal known variance | `family: normal` with `mean`, `sd`; also `flat` or `jeffreys`. |
-| Poisson | `family: gamma` with `shape`, `rate`; also `flat` or `jeffreys`. |
-| Binomial | `family: beta` with `a`, `b`; also `flat` (uniform) or `jeffreys` (Beta(0.5,0.5)). |
-| NIG | `family: nig` with `mu0`, `tau0_sq`, `kappa`, `eta`. The conditional mean variance is `tau0_sq * sigma2`. Alternatives include `flat_mu_ig` with `kappa`, `eta` and `jeffreys`. |
-| Eight Schools | `family: schools` with `mu_mean`, `mu_sd`, `tau_kind`, `tau_scale`. Choose `half_t` (add `tau_df`), `half_cauchy`, `lognormal` (add `tau_log_sd`) or `bounded_uniform`. The scale comparison also accepts `ig_epsilon`. |
-| Gaussian scale | `family: ig_epsilon` with `epsilon` or `family: half_t` with `df`, `scale`. Both accept `mu_mean`, `mu_sd`. |
-| Lupus | `family: student_t` with `loc=[intercept,slope]`, `scale=[intercept_scale,slope_scale]`, `df`. Use predictors on the scale of your prior. |
+| `normal_known` | `family: normal` with `mean`, `sd`. Also accepts `flat` or `jeffreys`. |
+| `beta_binomial` | `family: beta` with `a`, `b`. Also accepts `flat` (uniform) or `jeffreys` (Beta(0.5, 0.5)). |
+| `poisson_gamma` | `family: gamma` with `shape`, `rate`. Also accepts `flat` or `jeffreys`. |
+| `nig` | `family: nig` with `mu0`, `tau0_sq`, `kappa`, `eta`. The conditional variance of the mean is `tau0_sq * sigma2`. Alternatives include `flat_mu_ig` with `kappa`, `eta` and `jeffreys`. |
+| `gaussian_scale` | `family: ig_epsilon` with `epsilon` or `family: half_t` with `df`, `scale`. Both accept `mu_mean`, `mu_sd`. |
+| `eight_schools` | `family: schools` with `mu_mean`, `mu_sd`, `tau_kind`, `tau_scale`. Choose `half_t` (add `tau_df`), `half_cauchy`, `lognormal` (add `tau_log_sd`) or `bounded_uniform`. The scale comparison also accepts `ig_epsilon`. |
+| `lupus_logistic` | `family: student_t` with `loc=[intercept,slope]`, `scale=[intercept_scale,slope_scale]`, `df`. Use predictors on the scale of your prior. |
 
 For custom Stan, supply [model-specific hyperparameters](general.md#interest).
 
 ### `baseline`
 
-The prior to compare against. Use the same dictionary schema as [`interest`](#interest). The preset supplies a baseline when omitted. Check [`baseline_truncation`](#baseline_truncation) for recognized improper built-in baselines.
+The prior to compare against. Use the same dictionary schema as [`interest`](#interest). The preset supplies a baseline when omitted. Check [`baseline_truncation`](#baseline_truncation) for recognized improper built-in baselines. Built-in curvature matching constructs its own weak prior using [`epsilon_c`](#epsilon_c).
 
 ### `baseline_truncation`
 
-Default `"auto"` puts fixed finite bounds on known improper built-in baselines. Bounds are in natural units: Normal flat or Jeffreys bounds `mu` to [−1e6, 1e6]; Poisson flat or Jeffreys bounds `lambda` to [1e−6, 1e6]; NIG Jeffreys uses those respective bounds for `mu` and `sigma2`. NIG `flat_mu_ig` bounds only `mu`.
+The default `"auto"` bounds recognized improper baselines in natural units. Normal flat and Jeffreys baselines restrict `mu` to [−1e6, 1e6]. Poisson flat and Jeffreys baselines restrict `lambda` to [1e−6, 1e6]. NIG Jeffreys uses those respective bounds for `mu` and `sigma2`. NIG `flat_mu_ig` bounds only `mu`.
 
-Supply a mapping such as `{"mu": [-5, 5]}` to override named bounds. To keep the bounded baseline with Lin or full-KL Clarke, use `lin_estimator="knn"` or `clarke_estimator="knn"`; start Clarke with a small positive candidate grid. The region-restricted Clarke variants have no bounded-baseline estimator. For analytic KL, specify a supported proper conjugate baseline, or set `baseline_truncation=False` to use the original prior on an admissible grid. Turning truncation off changes the prior, not just how KL is evaluated. Custom Stan instead uses [`truncation`](general.md#truncation).
+Override bounds with a mapping such as `{"mu": [-5, 5]}`. For custom Stan, use [`truncation`](general.md#truncation).
+
+- **Bounded baseline.** Use `lin_estimator="knn"` or `clarke_estimator="knn"` for full KL. Start Clarke with a small positive candidate grid. Its region-restricted variants do not support bounded baselines.
+- **Analytic KL.** Specify a supported proper conjugate baseline, or set `baseline_truncation=False` to use the original improper prior on an admissible grid. Turning truncation off changes the baseline prior.
 
 ### `field`
 
-The target-prior input to change, such as `mu0` or the zero-based vector entry `loc.1`. Preset defaults, in table order, are `mean`, `beta_mean`, `gamma_mean`, `mu0`, `epsilon`, `tau_scale`, `loc.1`. Beta mean varies at fixed concentration and Gamma mean varies at fixed rate.
+Select the target-prior parameter to vary. See the [model table](#model) for defaults. Vector indices start at zero, so `loc.1` selects the Lupus slope. `beta_mean` varies the mean at fixed concentration and `gamma_mean` varies it at fixed rate.
+
+**Changing prior families.** Choose a field that exists in the new prior, even for a single setting. For example, switching `gaussian_scale` from an inverse-gamma prior on variance to a half-t prior on SD replaces `epsilon` with `scale`.
+
+```python
+from priorlens import epss
+
+result = epss(
+    "examples/preset/gaussian.json",
+    model="gaussian_scale",
+    interest={"family": "half_t", "df": 4, "scale": 2},
+    field="scale",
+    seed=42,
+)
+print(result[["target", "location", "epss"]])
+```
+
+For `interest={"family": "flat"}` or `{"family": "jeffreys"}`, omit `location`, `step` and `location_grid`.
 
 ### `location`
 
@@ -127,7 +186,9 @@ Increasing distinct integers, or a dictionary keyed by method. Include zero exce
 | Clarke | 2 to 8 for the Gaussian known-variance preset, otherwise 1 to 8 | Pseudo-sample size |
 | Curvature | 0 to 400 | Hypothetical sample size |
 
-Zero retained units means the prior alone, not a fitted posterior based on the original data. Automatic ranges exclude sizes known to be inadmissible or lacking a required moment, and exclude empty samples when the backend cannot verify them. Coverage must support the same size in both arms. Actual subset and path checks still apply. Explicit grids are validated, not silently shortened. See `result.attrs["settings"]["candidates"]` for the resolved grid and [method definitions](methods.md#candidate-grids) for signs and aggregation.
+With zero retained units the posterior equals the prior. Automatic ranges exclude sizes known to be inadmissible or lacking a required moment, and exclude empty samples when the backend cannot verify them. Coverage must support the same size in both arms. Actual subset and path checks still apply. Invalid explicit grids raise an error.
+
+Inspect `result.attrs["settings"]["candidates"]` for the resolved grid. If many paths select the largest size, try a wider admissible range. See [method definitions](methods.md#methods-at-a-glance) for signs and aggregation.
 
 ### `reps`
 
@@ -176,76 +237,88 @@ python examples/plot_epss.py --input results/demo/epss.csv --output figures/demo
 
 ## Method options
 
-### `cp_region`
+[Coverage](#coverage) · [Nearest neighbors](#nearest-neighbors) · [Lin](#lin) · [Clarke](#clarke) · [Moment](#moment) · [Curvature](#curvature)
 
-Coverage region: `"central"` (default, 95% interval or jointly calibrated rectangle) or `"knn_hdr"` (sample-based highest-density region for continuous full-dimensional targets). See [coverage matching](methods.md#coverage).
+### Coverage
 
-### `knn_k`
+#### `cp_region`
 
-Neighbour order for kNN KL or HDR, default 5. Check sensitivity to this setting and to the cloud size. Use continuous, full-dimensional targets and keep the cloud large enough for separate HDR training, calibration and evaluation.
+The default `"central"` uses a 95% interval or a jointly calibrated rectangle. Choose `"knn_hdr"` for a sample-based highest-density region (HDR) on a continuous, full-dimensional target. See [coverage matching](methods.md#coverage).
 
-### `lin_estimator`
+### Nearest neighbors
 
-`"analytic"` for supported scalar conjugate targets, or `"knn"` for continuous targets with a predictive model. The default analytic route applies to existing scalar calls; higher-dimensional targets above dimension two default to kNN.
+#### `knn_k`
 
-### `lin_aggregation`
+Neighbor order for kNN estimation in coverage, Lin and Clarke. The default is 5. Use continuous, full-dimensional targets. Check sensitivity to both `knn_k` and [`posterior_draws`](#posterior_draws). HDR estimation splits the sample into training, calibration and evaluation sets.
 
-Try both orders with the [Poisson example](../examples/preset/poisson.yaml).
+### Lin
 
-`"select_then_average"` (default) selects the signed candidate with the smallest KL on each path, then averages the selected candidates. `"average_then_select"` minimizes the mean KL curve. The result reports both; this option chooses which appears in `epss`.
+#### `lin_estimator`
 
-### `clarke_estimator`
+Use `"analytic"` for supported scalar conjugate targets or `"knn"` for continuous targets with a predictive model. For a two-dimensional target, specify `"knn"` explicitly. Targets above dimension two default to kNN.
 
-`"analytic"` for the Gaussian and Poisson presets, or `"knn"` for full KL on a supported continuous target. Joint targets above dimension two default to kNN.
+#### `lin_aggregation`
 
-### `clarke_variant`
+`"select_then_average"` (default) selects the signed candidate with the smallest KL on each path, then averages the selected candidates. `"average_then_select"` minimizes the mean KL curve. The result reports both values. This option chooses which appears in `epss`. Try the [Poisson example](../examples/preset/poisson.yaml).
+
+### Clarke
+
+#### `clarke_estimator`
+
+Use `"analytic"` for `normal_known` and `poisson_gamma`, or `"knn"` for full KL on a supported continuous target. For a two-dimensional target, specify `"knn"` explicitly. Targets above dimension two default to kNN.
+
+#### `clarke_variant`
 
 `"full"` (default), `"baseline_only"` or `"each_own"`. The latter two are Gaussian analytic comparisons using HDRs. Poisson and kNN use full KL. See [Clarke](methods.md#clarke).
 
-### `clarke_alpha`
+#### `clarke_alpha`
 
 Excluded probability mass for analytic Clarke HDRs, default 0.05. Specifies the KL comparison region.
 
-### `clarke_max_fits`
+#### `clarke_max_fits`
 
 Maximum number of numerical baseline fits for compact Clarke kNN search across the requested grid, default 5000. Reduce the candidate sizes before increasing the guard on a large problem.
 
-### `moment_style`
+### Moment
 
-`"reimherr"` (default) sets bootstrap, posterior MSE and varying baseline size. `"wiesenfarth"` sets likelihood sampling, squared posterior-mean error and varying target size. The next five options override individual choices.
+#### `moment_style`
 
-### `reference`
+`"reimherr"` (default) uses bootstrap sampling, posterior MSE and a varying baseline size. `"wiesenfarth"` uses likelihood sampling, squared posterior-mean error and a varying target size. Override individual choices with the options below.
+
+#### `reference`
 
 Moment loss reference, `"baseline_mean"` or numeric value(s) in target coordinates. Likelihood sampling with an explicit reference may need a separate full-model [`theta_star`](#theta_star).
 
-### `sampling`
+#### `sampling`
 
-Moment pseudo-data law: `"bootstrap"` resamples observed rows; `"likelihood"` generates fresh responses at the plug-in parameter. Nested sample sizes reuse prefixes.
+`"bootstrap"` resamples observed rows. `"likelihood"` generates fresh responses at the plug-in parameter. Nested sample sizes reuse prefixes.
 
-### `loss`
+#### `loss`
 
-Moment loss: `"posterior_mse"` includes posterior variance plus squared mean error; `"squared_mean"` uses only squared posterior-mean error.
+`"posterior_mse"` includes posterior variance plus squared mean error. `"squared_mean"` uses only squared posterior-mean error.
 
-### `varying_side`
+#### `varying_side`
 
 `"baseline"` compares N target observations with N+m baseline observations. `"target"` compares N baseline observations with N−m target observations. Check validity at each implied sample size.
 
-### `theta_star`
+#### `theta_star`
 
 The full natural-parameter vector for moment likelihood sampling. This specifies where responses are generated; `reference` specifies the target-space point used in the loss.
 
-### `epsilon_c`
+#### `risk_aggregation`
 
-Built-in curvature weak-prior inflation factor, finite and greater than 1 (default 10000). Only applicable to the built-in curvature presets that expose this factor.
+Summarize risks at each sample size before matching. Choose `"mean"` or `"median"`. The default is `"median"` for `lupus_logistic` and `"mean"` for other presets and custom models.
+
+### Curvature
+
+#### `epsilon_c`
+
+Weak-prior inflation factor for built-in curvature matching. Supply a finite number greater than 1 (default 10000). See the [Lupus example](../examples/preset/lupus.yaml).
 
 ---
 
 <details>
-<summary>Risk summaries, saved bootstrap paths and optional fit caches</summary>
-
-### `risk_aggregation`
-
-Reduce the moment-based risks before comparing sample sizes: `mean` or `median`. The logistic preset defaults to median; the other presets and custom models default to mean.
+<summary>Advanced options for saved bootstrap paths and faster fitting</summary>
 
 ### `bootstrap_orders`
 

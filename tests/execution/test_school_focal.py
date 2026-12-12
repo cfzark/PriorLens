@@ -38,7 +38,9 @@ class SchoolFocalFast(unittest.TestCase):
         path = ROOT / "tests/fixtures/focal_school.yaml"
         task, = validate(path)
         for target in ("theta[1]", task["target"]):
-            with self.subTest(target=target), self.assertRaisesRegex(ValueError, r"priorlens\.run.*focal_unit_id.*#school-specific-effects"):
+            with self.subTest(target=target), self.assertRaisesRegex(
+                ValueError, r"priorlens\.run.*task manifest.*focal_unit_id.*original school ID"
+            ):
                 epss(task["data"], model="eight_schools", target=target)
 
         result, rows, selected, _ = run_method(

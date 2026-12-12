@@ -1,104 +1,136 @@
-# Architecture and extension
+# Architecture
 
-All installed code belongs to one Python package, [priorlens](../priorlens/).
-Use `from priorlens import epss` in Python or `priorlens epss` in a terminal. The advanced public entry points (`run`, `validate`,
-`posterior`) also remain available from `priorlens`.
+## Overview
 
-| Where to look inside `priorlens/` | What it owns |
-|---|---|
-| [presets.py](../priorlens/presets.py), [api.py](../priorlens/api.py), [cli.py](../priorlens/cli.py) | User arguments, defaults, Python and command-line entry points |
-| [core.py](../priorlens/core.py), [models/](../priorlens/models/) | Target coordinates, errors, seeds, model likelihoods and priors |
-| [inference/](../priorlens/inference/) | Fit a posterior: quadrature, importance sampling, Stan resources and model-specific acceleration |
-| [matching/](../priorlens/matching/) | Construct pseudo-data paths and credible regions, compute discrepancies, apply selection and tie rules |
-| [methods/](../priorlens/methods/) | Compose those operations into individual EPSS methods and resolve method presets |
-| [execution/](../priorlens/execution/) | Plan tasks, distribute work, save path/candidate details and recover runs |
+PriorLens separates statistical models, posterior inference and matching rules so that different [EPSS methods](methods.md) can share the same computational components.
 
-## Trace one compact analysis
+```mermaid
+flowchart TD
+    A["Python API / CLI"] --> B["Configuration & validation"]
+    B --> C["Execution plan"]
+    C --> D["Models"]
+    C --> E["EPSS methods"]
+    D --> F["Posterior inference"]
+    E --> F
+    E --> G["Matching & selection"]
+    F --> G
+    G --> H["Results & diagnostics"]
+```
 
-1. [`epss` and `run`](../priorlens/api.py) share the compact YAML reader. Explicit arguments override the file. Numerical backends load on demand.
-2. [`resolve_request`](../priorlens/execution/compact_setup.py) builds an analysis plan with the targets, full prior grid, budgets and seeds. [Baseline support](../priorlens/models/baseline_support.py) resolves automatic bounds once for that grid.
-3. [`_run_cells`](../priorlens/execution/compact.py) chooses local or parallel execution. Each worker sees the full grid. Each `_MethodRun` prepares its candidates and [paths](../priorlens/execution/compact_paths.py) before visiting individual prior locations.
-4. `evaluate_cell` calls the selected method for one location. The [posterior provider](../priorlens/inference/provider.py) can reuse a fit across targets. Each method determines when to aggregate and how to [break ties](../priorlens/matching/selection.py).
-5. `_collect_results` builds rows in target order. [Detail writers](../priorlens/execution/details.py) archive paths and candidates when requested. The main process returns a DataFrame and saves it with the resolved settings if an output directory was supplied.
+### Package structure
 
-## Where does a scientific change belong?
+| Inside [`priorlens/`](../priorlens/) | Responsibility |
+| --- | --- |
+| [api.py](../priorlens/api.py), [cli.py](../priorlens/cli.py), [presets.py](../priorlens/presets.py) | Python and command-line entry points, model defaults and method names |
+| [execution/](../priorlens/execution/) | Validate requests, schedule work, collect outputs and resume manifest runs |
+| [core.py](../priorlens/core.py), [models/](../priorlens/models/) | Define target coordinates, random streams, errors, likelihoods and priors |
+| [inference/](../priorlens/inference/) | Fit posteriors with model-specific solvers, quadrature, importance sampling or Stan |
+| [methods/](../priorlens/methods/) | Define the comparison experiment and aggregation order for each EPSS method |
+| [matching/](../priorlens/matching/) | Generate paths, construct credible regions, compute discrepancies and resolve ties |
 
-| Change | Owner |
-|---|---|
-| Unbounded scalar conjugate posterior updates | [Scalar conjugacy](../priorlens/models/scalar_conjugacy.py), shared by fitted models, analytic CP and Lin. Keep the order of floating-point operations stable for reproducible comparisons. Bounded laws use a separate inference route. |
-| CP matching | [Compact deletion](../priorlens/methods/coverage.py) owns signs and paired subsets. Region estimators supply reciprocal probabilities; [`coverage_terms`](../priorlens/matching/losses.py) turns them into a loss. |
-| Jones augmentation or Wasserstein geometry | [Jones entry](../priorlens/methods/wasserstein.py), [two-arm evaluation](../priorlens/matching/bidirectional.py), [distances](../priorlens/matching/losses.py) |
-| Moment risk and reduction | [Moment method](../priorlens/methods/moment.py) and [risk components](../priorlens/matching/risk_components.py). Both entries use `risk_aggregation`: median for the logistic preset, mean otherwise. Set it explicitly to override. |
-| Lin or Clarke KL | [Lin](../priorlens/methods/lin.py) and [Clarke](../priorlens/methods/clarke.py) own different comparison experiments. Their numerical KL uses [one kNN implementation](../priorlens/matching/neighbors.py); its HDR estimator is not a KL loss. |
-| Morita curvature | [Method and custom block calculation](../priorlens/methods/curvature.py), [model-specific formulas](../priorlens/methods/morita_presets.py) |
+## How `epss()` works
 
-The advanced [registry](../priorlens/methods/registry.py) validates and dispatches manifest presets; it is not a second implementation of moment or Clarke matching. Advanced runs fingerprint the implementation: start a fresh output directory when the installed source changes.
+### Execution flow
 
-## Adding components
+1. **Read the request.** [`epss()`](../priorlens/api.py) accepts Python arguments or compact YAML. Explicit arguments override file settings. [Preset](preset.md) and [General](general.md) share this interface.
+2. **Plan the full grid.** [`resolve_request`](../priorlens/execution/compact_setup.py) resolves targets, priors, budgets and seeds. [Automatic baseline bounds](../priorlens/models/baseline_support.py) use the full prior grid so every location has the same baseline.
+3. **Evaluate each method.** [`_MethodRun`](../priorlens/execution/compact.py) prepares the candidate grid and any shared paths. `evaluate_cell` evaluates one prior setting and returns results in target order. For instance, coverage selects a signed size on each path before averaging. Moment matching summarizes risks before selecting a size.
+4. **Collect results.** The returned DataFrame carries the resolved settings in `result.attrs["settings"]`. With `output`, the main process writes `epss.csv` and `settings.json` to a fresh directory. [Detail writers](../priorlens/execution/details.py) can also save `paths.csv.gz` and `candidates.csv.gz`.
 
-Use the [adapter contract](general.md#adapter) for custom row operations or predictive generation.
-See [method definitions](methods.md) and [advanced entry points](#advanced-entry-points) for the matching and fit-only workflows.
-To validate a new accelerator, compare candidate objectives, pathwise selections
-and diagnostics against the reference using the same data and paths.
+### Parallelism and reproducibility
 
-Cache identity includes model, data, prior, target definitions, grid and
-numerical settings. A region defines its own-posterior mass, cross-probability,
-density coordinates and boundary-tie handling. A method defines its data law,
-loss, aggregation order, sign and tie rule.
+The [scheduler](../priorlens/execution/parallel.py) partitions work by method and contiguous blocks of prior settings. Each worker resolves the full grid, then evaluates its assigned block. A worker keeps all candidates for a path together. The main process collects blocks in submission order.
 
-Run `python -m unittest discover -s tests` from the repository root after making
-changes. GitHub Actions runs the same command on pushes and pull requests.
-The suite includes executable docstrings, local documentation links, section
-anchors, parameter coverage and example inputs.
+Seeds come from the analysis request. For example, [coverage](../priorlens/execution/compact_paths.py) generates deletion orders once per block from the method seed. Both arms use the same retained observations, and other blocks can reconstruct the same orders. [Parallel tests](../tests/execution/test_parallel.py) compare estimates and saved details across worker counts.
 
-For a quick check of one method, run `python -m unittest tests.methods.test_cp`
-or `python -m unittest tests.methods.test_wasserstein`. Run
-`python -m unittest tests.test_docstrings` to check just the docstring examples.
+Use [`workers`](preset.md#workers) to limit local processes. Direct Stan calls without a Python adapter require `workers=1`.
 
-## Advanced entry points
+### Posterior reuse
 
-For ordinary analyses, set only `seed`. The following settings control how PriorLens derives the random streams used by each method.
+A [`PosteriorProvider`](../priorlens/inference/provider.py) belongs to one model. Its standard cache key includes the data, prior, inference settings, seed and any proposal anchor. A fit can serve several targets because projection happens after fitting. Changing the target or candidate grid alone leaves this key unchanged. Deterministic Eight Schools fits can also use a data-based cache that omits the seed.
 
-### `seed_scheme`
+## Method implementations
 
-The default `sha256_64_v2` derives 64-bit seeds. Use `sha256_32_v1` only to reproduce a run that used 32-bit streams.
+| `method` | Entry point and supporting code |
+| --- | --- |
+| [`coverage`](methods.md#coverage) | [Paired deletion](../priorlens/methods/coverage.py) for `epss()`, [two-arm matching](../priorlens/matching/bidirectional.py) for manifests, [reciprocal coverage loss](../priorlens/matching/losses.py) |
+| [`wasserstein`](methods.md#wasserstein) | [Jones method](../priorlens/methods/wasserstein.py), [predictive augmentation](../priorlens/matching/paths.py), [Wasserstein distances](../priorlens/matching/losses.py) |
+| [`moment`](methods.md#moment) | [Risk aggregation and selection](../priorlens/methods/moment.py), [sampling and reference rules](../priorlens/matching/risk_components.py) |
+| [`lin`](methods.md#lin) | [Predictive KL matching](../priorlens/methods/lin.py), [nearest-neighbor estimates](../priorlens/matching/neighbors.py) |
+| [`clarke`](methods.md#clarke) | [Empirical multiset search](../priorlens/methods/clarke.py), [truncated KL integration](../priorlens/matching/central_tkl.py) |
+| [`curvature`](methods.md#curvature) | [Generic block curvature](../priorlens/methods/curvature.py), [model-specific Morita formulas](../priorlens/methods/morita_presets.py) |
 
-### `method_seeds`
+Shared [scalar conjugate updates](../priorlens/models/scalar_conjugacy.py) support unbounded models. [Bounded posteriors](../priorlens/inference/bounded.py) use a separate inference path. Check [selection rules](../priorlens/matching/selection.py) when changing tie handling.
 
-Optional per-method unsigned 64-bit seeds for replaying a saved analysis. Unlisted methods use `seed`.
+## Extending PriorLens
 
-## Running a configuration
+- **Custom model.** Supply [Stan code](general.md#stan) or use a [Python adapter](general.md#adapter) for custom resampling and prediction.
+- **New method.** Implement the comparison and selection rules in [methods/](../priorlens/methods/). Expose the method through [presets.py](../priorlens/presets.py) and [`_MethodRun`](../priorlens/execution/compact.py). For task manifests, add a [registered preset](../priorlens/methods/registry.py) and [budget checks](../priorlens/execution/experiments.py).
+- **Faster implementation.** Fix the data, priors, seeds and paths. Compare candidate losses, pathwise selections and diagnostics against the reference implementation.
 
-For a compact YAML file, use [the public options](preset.md) with `epss(config=...)`, `run(path, output)` or `priorlens run --spec`. These interfaces share the same numerical defaults.
+Run the [test suite](../tests/) from the repository root after making changes.
 
-For custom resampling, start with the [linear regression adapter](../examples/advanced/adapter.py). Use `epss(config="examples/advanced/adapter.yaml")` for the slope alone. The [regression manifest](../examples/advanced/regression.yaml) compares the intercept and slope jointly and separately across four methods. It uses small budgets for a quick demonstration.
+```bash
+python -m unittest discover -s tests
+```
 
-Task manifests declare `schema_version: 1`. They support named targets, per-method candidate grids and resuming incomplete runs. From the repository root on Linux, macOS or [WSL](installation.md#windows-limitations), validate the 12 tasks and run them in a fresh directory.
+## Advanced reference
+
+<a name="running-a-configuration"></a>
+<details>
+<summary>Running a configuration · Compact YAML and task manifests</summary>
+
+| Feature | Compact configuration | Task manifest |
+| --- | --- | --- |
+| Python entry | `epss(config=path)` or `run(path)` | `validate(path)`, then `run(path)` |
+| YAML | [Built-in](preset.md) or [custom](general.md) model options | `schema_version: 1` with named targets and method presets |
+| Multiple targets | `targets` for coverage, Wasserstein and moment matching | Each method can select its own target IDs |
+| Scheduling | Local processes via `workers` | Independently scheduled tasks or groups |
+| Resume | Use a fresh output directory | Resume incomplete tasks in the original directory |
+| Result | DataFrame and optional `epss.csv` | Merge report and `selected.csv` |
+
+To fit the slope alone, use `epss(config="examples/advanced/adapter.yaml")`. The [regression manifest](../examples/advanced/regression.yaml) evaluates the intercept, the slope and their joint distribution with four method presets. That gives 12 tasks for one prior setting.
+
+From the repository root on Linux, macOS or [WSL](installation.md#windows-limitations), validate the design and run it in a fresh directory.
 
 ```bash
 priorlens validate --spec examples/advanced/regression.yaml
 priorlens run --spec examples/advanced/regression.yaml --output results/regression
 ```
 
-Read the estimates in `results/regression/selected.csv`. Check diagnostics and increase the simulation budgets before interpreting the estimates.
+Read `results/regression/selected.csv`. The example uses `run_mode: smoke` with small budgets to check the workflow. For a study, use `run_mode: production`, specify the [required budgets](#manifest-method-options) and check numerical stability. Validation alone cannot establish posterior propriety or Monte Carlo accuracy.
 
-## Posterior fitting
+</details>
 
-Use `priorlens posterior --help` for Stan fits without EPSS. This command takes a separate specification with `workflow: posterior`. Choose `--backend general` for CmdStan NUTS or `--backend importance` for BridgeStan.
-
-## School-specific effects
-
-To compare the marginal posterior of a particular school effect, use a task manifest with `priorlens.run`. For school 1, set the target coordinate to `theta[1]` and `focal_unit_id` to `school_1`. Both must identify the same original school. Set `focal_protocol: fixed_observed_anchor_v1` on the CP method. Each path keeps that school once and deletes only other schools. With eight schools the deletion grid can run from 0 to 7, and the EPSS unit is **other schools**.
-
+<a name="posterior-fitting"></a>
 <details>
-<summary>Batch execution and manifest method options</summary>
+<summary>Posterior fitting without EPSS</summary>
 
-### Batch execution
+To fit Stan models without calculating EPSS, use `priorlens.posterior` or `priorlens posterior --help`. The [posterior specification](../priorlens/inference/stan_posterior.py) requires `schema_version: 1` and `workflow: posterior`. Choose `--backend importance` for BridgeStan or `--backend general` for CmdStan NUTS.
 
-Use the same installed version for every task in a batch. The runner checks
-the numerical runtime against the original plan.
+</details>
 
-For task-level scheduling, plan the run, execute each task group and then merge:
+<a name="random-seeds"></a>
+<details>
+<summary>Random seeds and reproducibility</summary>
+
+Use `seed` for routine analyses. The compact interface accepts an unsigned 32-bit integer.
+
+### `seed_scheme`
+
+Both compact configurations and manifests default to `sha256_64_v2` for derived seeds. Use `sha256_32_v1` to replay older runs that used 32-bit streams.
+
+### `method_seeds`
+
+In compact configurations, supply a mapping from selected method keys to unsigned 64-bit seeds. For example, `method_seeds={"coverage": 42}` overrides only the coverage seed. Other methods use `seed`.
+
+</details>
+
+<a name="batch-execution"></a>
+<details>
+<summary>Batch execution and recovery</summary>
+
+The [regression manifest](../examples/advanced/regression.yaml) sets `output_root` to `results/advanced/regression`. Run these commands from the repository root with a fresh output directory. Use the same installed version for every task.
 
 ```bash
 priorlens plan --spec examples/advanced/regression.yaml
@@ -106,124 +138,141 @@ priorlens run-task-group --manifest results/advanced/regression/manifest.tsv --g
 priorlens merge --root results/advanced/regression
 ```
 
-Group 0 covers all 12 tasks in this example. For larger runs, execute every group before merging.
-For independent serial workers, set `OPENBLAS_NUM_THREADS=1` and
-`OMP_NUM_THREADS=1`. Use `priorlens run --resume` with the original specification
-to continue a partially completed run.
+Group 0 covers all 12 tasks. For larger runs, schedule each group before merging. Set `OPENBLAS_NUM_THREADS=1` and `OMP_NUM_THREADS=1` for independent single-threaded workers.
 
-### Manifest method options
+To finish an interrupted batch, use the original specification and output directory. The [runner](../priorlens/execution/experiments.py) checks the scientific settings, source files and numerical software versions, verifies completed tasks and runs the missing ones. Start a fresh run if the scientific settings or implementation change.
 
-These keys belong in entries under `methods` in the advanced manifest. See the [regression manifest](../examples/advanced/regression.yaml) for the YAML structure and the [resolver](../priorlens/methods/registry.py) for accepted values. The compact interface has its own [preset](preset.md) and [general](general.md) parameters.
+```bash
+priorlens run --spec examples/advanced/regression.yaml --output results/advanced/regression --resume
+```
+
+</details>
+
+<a name="manifest-method-options"></a>
+<details>
+<summary>Manifest method options and required budgets</summary>
+
+Put these keys in entries under `methods` in the [manifest](../examples/advanced/regression.yaml). The [registry](../priorlens/methods/registry.py) resolves presets and the [task planner](../priorlens/execution/experiments.py) checks the budgets.
+
+#### Required budgets
+
+`production` is the default. Set each listed budget explicitly, even when a smoke run supplies a fallback.
+
+| Method or preset | Required in production |
+| --- | --- |
+| Coverage | `paths`, `posterior_draws` |
+| Jones | `paths`, `posterior_draws`, `quantile_grid_size`, plus `projections` for any joint target of dimension greater than one |
+| Reimherr and Wiesenfarth | `risk_reps`, `posterior_draws` |
+| Lin | `paths` |
+| Clarke | `max_candidates`, plus `posterior_draws` except for `clarke_empirical_exact` |
+| Generic Morita (`morita_curvature_v2`) | `prior_predictive_reps`, `posterior_draws` |
+| Morita for Eight Schools (`morita_2012_case2_schools_mc_v2`) | `prior_predictive_reps` |
+| Analytic Morita presets | No sampling budget |
 
 #### Identity and scope
 
-| Keys | Meaning |
-|---|---|
+| Key | Meaning |
+| --- | --- |
 | `preset` | Registered method preset |
-| `id` | Unique configured-method identifier |
-| `name` | Family populated by the preset |
-| `targets` | Target IDs evaluated by this method |
-| `candidates` | Method-local values, unit and meaning |
-| `paths` | Jones/CP/Lin path count |
-| `posterior_draws` | Draw count for sampled target representations |
-| `path_group` | Shared path-bank identity for compatible generic constructions |
-| `focal_protocol` | fixed_observed_anchor_v1 for focal Schools |
+| `id` | Unique method ID, defaulting to the preset name |
+| `name` | Method family supplied by the preset |
+| `targets` | List of target IDs to evaluate, defaulting to all declared targets |
+| `candidates` | Method-specific values, unit and meaning, overriding the top-level grid |
+| `paths` | Number of paths for coverage, Jones or Lin |
+| `posterior_draws` | Draws used to represent a sampled posterior target |
+| `path_group` | Identifier for coordinating compatible random streams across tasks |
+| `focal_protocol` | `fixed_observed_anchor_v1` keeps the same observed school in every comparison |
 
-#### Jones/CP paths and selection
+#### Jones and coverage paths
 
-| Keys | Values / meaning |
-|---|---|
-| `scheme` | Fixed by the method: Jones augments, CP deletes observed units without replacement. |
-| `tie` | Fixed by the method: Jones prefers the positive arm on equal minima; CP splits opposite signs after minimizing absolute size. |
-| `invalid_path_policy` | In the compact interface use error or redraw_whole_path; see [compact path policy](preset.md#invalid_path_policy). The advanced subsample runner uses error. |
-| `max_path_redraws` | Maximum whole-path attempts |
+| Key | Meaning |
+| --- | --- |
+| `scheme` | Jones uses `source_factorized` for augmentation. CP uses `subsample_deletion` without replacement. |
+| `tie` | Jones uses `positive` to prefer the positive arm on equal minima. CP uses `symmetric` to prefer the smallest magnitude, then report zero if both signs remain. |
+| `invalid_path_policy` | Keep `error` for these manifest presets. See [compact path policies](preset.md#invalid_path_policy) for redraw options in `epss()`. |
+| `max_path_redraws` | Limits whole-path redraws. Inactive under `error`. |
 
-#### Jones distance
+#### Wasserstein distance (Jones)
 
-| Keys | Values / meaning |
-|---|---|
-| `quantile_grid_size` | Analytic-PPF integration points (default `2000`). Cloud calculations use a fixed `256`-point grid. |
-| `integration_rule` | quantile / empirical_sort (equal-size uniform clouds) |
-| `squared` | Square the calculated distance |
-| `projections` | Joint sliced-W2 direction count, default 64 unless explicitly specified |
-| `projection_rule` | random (unit sphere) / nig (2D half-step angles) / auto (nig in 2D, random above 2D) |
-| `projection_seed` | Random-direction seed |
+| Key | Meaning |
+| --- | --- |
+| `quantile_grid_size` | Integration points for analytic quantile functions. Smoke fallback is `2000`. Sample-based quantile integration uses a fixed `256`-point grid. |
+| `integration_rule` | `quantile` or `empirical_sort` for equally sized, uniformly weighted samples |
+| `squared` | Square the computed distance |
+| `projections` | Directions for joint sliced Wasserstein distance. Smoke fallback is `64`. |
+| `projection_rule` | `random` samples the unit sphere. `nig` uses half-step angles in two dimensions. `auto` uses `nig` in two dimensions and `random` above two. |
+| `projection_seed` | Seed for random directions |
 
-#### CP regions and objectives
+#### Coverage regions and objectives
 
-| Keys | Values / meaning |
-|---|---|
-| `region` | equal_tail / central / pdf_hdr / exact_density / kde; a target-ID mapping is also accepted |
-| `alphas` | Tail-probability vector, usually [.05] |
-| `alpha_weights` | Nonnegative level weights, normalized in the objective |
-| `quantile_rule` | weighted_cdf / numpy_linear (uniform weights) |
-| `loss_family` | `historical` selects the fixed H1 reciprocal coverage loss for CP |
-| `gap_weight` | Fixed to 1 for CP |
-| `cap_nominal` | Fixed to false for CP; use uncapped coverages |
+See [coverage](methods.md#coverage) for the reciprocal coverage loss and region definitions.
+
+| Key | Meaning |
+| --- | --- |
+| `region` | `equal_tail`, `central`, `pdf_hdr`, `exact_density` or `kde`. Can also map target IDs to regions. |
+| `alphas` | Tail probabilities, default `[0.05]` |
+| `alpha_weights` | Nonnegative weights normalized across levels |
+| `quantile_rule` | `weighted_cdf` or `numpy_linear` for uniform weights. `pdf_hdr` requires `weighted_cdf`. |
+| `loss_family` | Fixed to `historical` for reciprocal coverage loss |
+| `gap_weight` | Fixed to `1` |
+| `cap_nominal` | Fixed to `false` so coverages remain uncapped |
 | `cache_regions` | Reuse prepared regions |
-| `delta` | Absolute-adequacy tolerance |
-| `delta_artifact` | Setting-matched no-conflict calibration file |
-| `secondary` | gap / min_m among adequate candidates |
-
-H1 uses `gap_weight=1` and `cap_nominal=false`.
-See [CP](methods.md#coverage) for formulas and region definitions.
+| `delta` | Absolute adequacy tolerance |
+| `delta_artifact` | No-conflict calibration file matching the current settings |
+| `secondary` | Among adequate candidates, minimize the gap (`gap`) or the size (`min_m`) |
 
 #### Lin
 
-`lin_aggregation`: `select_then_average` (default) or
-`average_then_select` for `lin_kl_predictive`. Its numeric budget is `paths`;
-the signed grid must lie strictly between −N and N.
+For [Lin](methods.md#lin), use `preset: lin_kl_predictive` and candidate meaning `informative_fresh_size_reduction`. The signed grid must satisfy `−N < m < N`.
 
-Candidate meaning: informative_fresh_size_reduction. See [Lin](methods.md#lin).
+| Key | Meaning |
+| --- | --- |
+| `lin_aggregation` | `select_then_average` (default) chooses a size on each path. `average_then_select` chooses once from the mean loss curve. |
 
 #### Moment matching (Reimherr and Wiesenfarth)
 
-| Keys | Values / meaning |
-|---|---|
-| `risk` | posterior_mse / squared_mean / posterior_variance |
-| `risk_reps` | Risk pseudo-datasets per size |
-| `sampling` | bootstrap / likelihood |
+| Key | Meaning |
+| --- | --- |
+| `risk` | `posterior_mse`, `squared_mean` or `posterior_variance` |
+| `risk_reps` | Number of simulated datasets per size |
+| `risk_aggregation` | Reduce risks before matching with `mean` or `median`. The default is `median` for `lupus_logistic` and `mean` otherwise. |
+| `sampling` | `bootstrap` or `likelihood` |
 | `reference_rule` | `baseline_posterior_mean` (default) averages the target under the baseline posterior. `plugin_estimate` evaluates the target at a parameter estimate. |
-| `theta_star` | Natural-parameter plug-in vector |
-| `target_reference` | Reference vector in target coordinates |
-| `risk_moments` | `marginal` (default) uses coordinate-wise moments. `joint_measure` computes the risk from the posterior measure of the full target. |
-| `risk_coupling` | `nested` (default) reuses prefixes. `shared_by_size` and `independent` use separate draws for each size. |
-| `risk_data_seed` | Unsigned 64-bit seed for shared pseudo-data |
-| `risk_invalid_policy` | error / redraw_baseline_proper (NIG bootstrap) |
-| `risk_max_redraws` | Redraw cap (default `1000`) |
+| `theta_star` | Full natural-parameter vector for a plug-in estimate. Supply it for multivariate models that need the estimate. |
+| `target_reference` | Explicit reference in target coordinates, overriding the computed reference |
+| `risk_moments` | `marginal` (default) uses coordinate-wise moments. `joint_measure` uses the full target's posterior measure. |
+| `risk_coupling` | `nested` (default) reuses prefixes. `shared_by_size` and `independent` draw separately for each size. |
+| `risk_data_seed` | Unsigned 64-bit seed for shared simulated data |
+| `risk_invalid_policy` | `error` or `redraw_baseline_proper` for NIG bootstrap sampling |
+| `risk_max_redraws` | Redraw limit, default `1000` |
 
-With `plugin_estimate`, specify `theta_star` when a multivariate model needs a plug-in estimate. An explicit `target_reference` overrides the reference in target coordinates. The previous names `legacy_plugin` and `legacy_joint` are accepted as aliases for `plugin_estimate` and `joint_measure`, respectively.
-
-`risk-summary` reduces the same raw bank by mean and median before matching.
+Use `priorlens risk-summary` to compare mean and median aggregation on the same simulated risks.
 
 #### Clarke
 
-| Keys | Values / meaning |
-|---|---|
-| `truncated` | Full KL / common-region truncated KL |
-| `clarke_variant` | The `clarke_empirical_exact` preset accepts `full`, `baseline_only` or `each_own`. Common-region presets use `region` instead. |
-| `region` | hdr / central, optionally by target |
-| `alpha` | Region tail probability (default `0.05`). |
-| `density_engine` | exact_density / kde |
-| `max_candidates` | Exhaustive-enumeration bound |
+| Key | Meaning |
+| --- | --- |
+| `truncated` | Select full KL (`false`) or common-region truncated KL (`true`) |
+| `clarke_variant` | `full`, `baseline_only` or `each_own` for `clarke_empirical_exact` |
+| `region` | `hdr` or `central` for common-region presets, optionally by target |
+| `alpha` | Region tail probability, default `0.05` |
+| `density_engine` | `exact_density` or `kde` |
+| `max_candidates` | Limit on exhaustive enumeration |
 | `central_tkl_orders` | Increasing integration orders |
-| `central_tkl_tolerance` | Integration tolerance (default `1e-6`) |
-| `quantile_rule` | weighted_cdf / numpy_linear for central regions |
+| `central_tkl_tolerance` | Integration tolerance, default `1e-6` |
+| `quantile_rule` | `weighted_cdf` or `numpy_linear` for central regions |
 
-The feasible candidate set and exclusions are recorded.
+#### Curvature (Morita)
 
-#### Morita
+The [model-specific presets](methods.md#curvature) construct the weak prior from `epsilon_c`. Use `morita_curvature_v2` for generic curvature with an explicit weak prior.
 
-| Keys | Values / meaning |
-|---|---|
-| `epsilon_prior` | Explicit epsilon prior for generic curvature |
+| Key | Meaning |
+| --- | --- |
+| `epsilon_prior` | Explicit weak prior for generic curvature |
 | `hessian_step` | Finite-difference step for generic curvature |
-| `prior_predictive_reps` | Monte Carlo budget for the applicable information construction |
-| `epsilon_c` | Versioned epsilon variance inflation |
-| `morita_design` | new_schools_empirical_s for Schools Case2 |
-| `moment_tolerance` | Schools covariance numerical tolerance |
-
-Versioned presets construct their epsilon priors from epsilon_c.
-See [Morita](methods.md#curvature) for model/target definitions.
+| `prior_predictive_reps` | Monte Carlo replicates for prior predictive simulation |
+| `epsilon_c` | Required for model-specific presets. A finite factor greater than 1 inflates variance or reduces concentration, depending on the prior family. |
+| `morita_design` | Eight Schools Case 2 requires `new_schools_empirical_s` |
+| `moment_tolerance` | Numerical tolerance for the Eight Schools covariance calculation, default `1e-4` |
 
 </details>

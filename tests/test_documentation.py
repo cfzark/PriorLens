@@ -109,7 +109,10 @@ class DocumentationTests(unittest.TestCase):
                        if isinstance(n, ast.Assign)
                        and any(isinstance(t, ast.Name) and t.id == "allowed" for t in n.targets))
         catalog = (ROOT / "docs/architecture.md").read_text(encoding="utf-8")
-        self.assertEqual({key for key in allowed if f"`{key}`" not in catalog}, set())
+        # A mention in the overview or budget table is not a parameter definition.
+        reference = catalog.partition('name="manifest-method-options"')[2].partition("</details>")[0]
+        documented = set(re.findall(r"^\|\s*`([a-z_]+)`\s*\|", reference, re.MULTILINE))
+        self.assertSetEqual(documented, allowed)
 
     def test_epss_parameters(self):
         from dataclasses import fields
@@ -124,7 +127,7 @@ class DocumentationTests(unittest.TestCase):
         for name in ("preset.md", "general.md", "architecture.md"):
             text = (ROOT / "docs" / name).read_text(encoding="utf-8")
             for line in prose(text):
-                if match := re.fullmatch(r"#{2,3} `([a-z_][a-z0-9_]*)`", line):
+                if match := re.fullmatch(r"#{2,4} `([a-z_][a-z0-9_]*)`", line):
                     documented.add(match.group(1))
         self.assertSetEqual(documented, expected)
 

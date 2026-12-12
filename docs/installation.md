@@ -1,8 +1,23 @@
 # Installation
 
+## Choose your installation
+
+Each option includes PriorLens. In the [environment setup](#python-environment) below, use the install command for your goal. You can also run it later in the same environment to add features.
+
+| What you want to do | Install command |
+| --- | --- |
+| Run the [quick start](../README.md#quick-start) or use built-in models | `python -m pip install .` |
+| Run the [interactive tutorial](#interactive-tutorial) | `python -m pip install ".[teaching]"` |
+| Use Stan with importance sampling | `python -m pip install ".[bridge]"` |
+| Use Stan with NUTS across all six methods | `python -m pip install ".[bridge,stan]"` |
+
+For either Stan option, also set up the [Stan toolchain](#stan-toolchain). On Windows, we recommend using [WSL](#windows-limitations) from the start for Stan.
+
 ## Python environment
 
-Use Python 3.10 or later. Run the commands from the repository directory.
+PriorLens requires **Python 3.10 or later**. We recommend **Python 3.12**. [Clone the repository](../README.md#install) and run the commands from its root.
+
+Check `python3 --version` on Linux, macOS or WSL, or `python --version` in PowerShell. To select an installed Python 3.12, replace the first command in your block with `python3.12 -m venv .venv` on Unix or `py -3.12 -m venv .venv` on Windows with the Python launcher.
 
 **Linux, macOS, or WSL**
 
@@ -15,19 +30,17 @@ python -m priorlens epss --help
 
 **Windows PowerShell**
 
+In the table above, replace `python` with `.\.venv\Scripts\python.exe` to use the virtual environment.
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
 .\.venv\Scripts\python.exe -m priorlens epss --help
 ```
 
-The base install is enough for the [quick start](../README.md#quick-start) and
-the built-in models. In PowerShell, use `.\.venv\Scripts\python.exe` to run
-examples.
-
 ## Interactive tutorial
 
-From the repository root, use the virtual environment above. The teaching extra installs PriorLens, JupyterLab and an IPython kernel together.
+From the repository root, launch JupyterLab in your [Python environment](#python-environment). If you already installed `.[teaching]`, skip the first line in your block.
 
 **Linux, macOS, or WSL**
 
@@ -43,57 +56,50 @@ python -m jupyterlab examples/priorlens_tutorial.ipynb
 .\.venv\Scripts\python.exe -m jupyterlab examples/priorlens_tutorial.ipynb
 ```
 
-In the [tutorial](../examples/priorlens_tutorial.ipynb), select **Restart Kernel and Run All Cells**. The main analysis runs offline with up to four workers and includes the data. To run the optional slope comparison, complete the [BridgeStan setup](#bridgestan-importance-sampling) in the same environment, then set `RUN_STAN = True` in the final cell.
+In the [notebook](../examples/priorlens_tutorial.ipynb), select **Restart Kernel and Run All Cells**. The main analysis runs offline with the included data and uses up to four workers by default.
 
-## Windows limitations
-
-- **Native Windows:** the base install and built-in `epss()` examples do not require Unix file locks. The advanced manifest worker (`priorlens run`, `run-task` and `run-task-group`) and the advanced provider's shared CmdStan compilation cache use `fcntl`, which is not available on native Windows. These paths can fail even with a single worker.
-- **Custom Stan:** the compact Stan interface uses a different compilation path. Native Windows is not verified for that workflow; we recommend running the Stan examples in WSL. Install Python and the Stan toolchain *inside* WSL.
+**Optional Stan example.** Complete the [BridgeStan setup](#bridgestan-importance-sampling) in the same environment. Run the first code cell to load the imports and settings, then set `RUN_STAN = True` in the final cell and run it.
 
 ## Stan toolchain
 
-For a custom Stan model, set up a C++ compiler and GNU Make first. On Windows,
-use WSL for the Stan examples below and create the virtual environment there.
-On Ubuntu, Debian, or WSL with Ubuntu, run these commands.
+Both Stan backends require a C++ compiler and GNU Make. On Ubuntu, Debian or Ubuntu in WSL, run the following commands.
 
 ```bash
 sudo apt update
 sudo apt install build-essential
 ```
 
-On macOS, run `xcode-select --install`. See the
-[Stan toolchain guide](https://mc-stan.org/docs/cmdstan-guide/installation.html).
+On macOS, run `xcode-select --install`. See the [Stan toolchain guide](https://mc-stan.org/docs/cmdstan-guide/installation.html).
 
-## BridgeStan importance sampling
+For importance sampling, complete the BridgeStan step below. For NUTS across all six methods, complete both steps in the same environment.
 
-For the [Stan regression example](../README.md#use-your-own-stan-model), run
-this in the active virtual environment:
+### BridgeStan importance sampling
+
+The [Stan regression example](../README.md#use-your-own-stan-model) and the optional tutorial cell use BridgeStan. After installing the [build tools](#stan-toolchain), run the commands below in your active environment. Skip the first line if you already installed `.[bridge]` or `.[bridge,stan]`.
 
 ```bash
 python -m pip install ".[bridge]"
 python -c "from bridgestan.compile import get_bridgestan_path; print(get_bridgestan_path())"
 ```
 
-The path check downloads the BridgeStan source if needed. The example compiles
-the Stan model on its first run. To reuse an existing source installation, set
-`BRIDGESTAN` to its top-level directory before running the path check. See the
-[BridgeStan installation guide](https://roualdes.us/bridgestan/v2.8.0/languages/python.html).
+The path check downloads the BridgeStan source if needed. To reuse an existing copy, set `BRIDGESTAN` to its top-level directory before running the check. PriorLens compiles the Stan model when you run the example. See the [BridgeStan installation guide](https://roualdes.us/bridgestan/v2.8.0/languages/python.html).
 
-## CmdStan for NUTS
+### CmdStan for NUTS
 
-For NUTS, run this in the active virtual environment:
+CmdStan draws posterior samples with NUTS. When you use methods beyond `coverage`, PriorLens also uses BridgeStan to read model parameters, generate predictions or evaluate densities.
+
+Skip the first line if you already installed `.[bridge,stan]`. If you already have CmdStan, set `CMDSTAN` to its installation directory and skip the second line.
 
 ```bash
-python -m pip install ".[stan]"
+python -m pip install ".[bridge,stan]"
 python -c "import cmdstanpy; cmdstanpy.install_cmdstan()"
 python -c "import cmdstanpy; print(cmdstanpy.cmdstan_path())"
 ```
 
-To reuse an existing CmdStan installation, install the `.[stan]` extra, set
-`CMDSTAN` to the installation directory, and run the path check. See the
-[NUTS example](../examples/general/joint3_nuts.yaml) and the
-[CmdStanPy installation guide](https://mc-stan.org/cmdstanpy/installation.html).
+See the [NUTS example](../examples/general/joint3_nuts.yaml) and the [CmdStanPy installation guide](https://mc-stan.org/cmdstanpy/installation.html).
 
-To use both backends, run both setups in the same virtual environment. Some
-NUTS workflows also use BridgeStan for parameter information, predictive
-responses, or density evaluation.
+## Windows limitations
+
+The built-in `epss()` examples do not require Unix file locks. For custom Stan models, we recommend installing Python and the Stan toolchain inside WSL and creating a separate virtual environment there. We have not verified this workflow on native Windows.
+
+Advanced manifest workers (`priorlens run`, `run-task` and `run-task-group`) and the advanced provider's shared CmdStan compilation cache use `fcntl`, which is unavailable on native Windows. These workflows can fail even with one worker.
