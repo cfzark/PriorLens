@@ -16,7 +16,7 @@ from priorlens.inference.stan_posterior import (load_posterior_spec, validate_po
     importance_draws, target_summaries, posterior, _nuts_draws)
 from priorlens.core import DefinitionError, NumericalFailure, TargetSpec
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE = ROOT/'examples/lupus_stan/posterior.yaml'
 
 

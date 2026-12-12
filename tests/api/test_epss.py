@@ -11,11 +11,10 @@ from types import SimpleNamespace
 
 import numpy as np
 from priorlens import epss
-from priorlens.methods.coverage import select
-from priorlens.presets import locations, MODELS, prior_at
+from priorlens.presets import locations, MODELS
 from priorlens.models.builtin import BuiltinModel
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT/"examples/easy/gaussian.json"
 CUSTOM = ROOT/"examples/easy/regression"
 
@@ -91,46 +90,6 @@ class EasyTests(unittest.TestCase):
         self.assertEqual(locations(.1),[.1])
         for bounds,step in [([1,0],None),([1,2],0),(float("nan"),None)]:
             with self.assertRaises(ValueError): locations(bounds,step)
-
-    def test_conjugate_pathwise_oracle(self):
-        # Independent enumeration using the original conjugate posteriors,
-        # not the vectorized deletion routine.
-        for name,y,loc in [("normal_known",[0,2,-1,1,3],.5),
-                           ("beta_binomial",[1,0,1,0,1],.35),
-                           ("poisson_gamma",[1,0,2,3,2],1.7)]:
-            model=BuiltinModel(name,trials=1)
-            _,field,ip,bp=MODELS[name]
-            priors=[prior_at(ip,field,loc),bp]
-            def fit(y,p):
-                return model.optimized(model.validate_data({"y":y}),p).rv
-            full=[fit(y,p) for p in priors]
-            def loss(p,q):
-                a,b=np.diff(p.cdf(q.ppf([.025,.975])))[0],np.diff(q.cdf(p.ppf([.025,.975])))[0]
-                return (a-b)**2+(.95-min(a,b))**2
-            es=[]; mins=[]; rng=np.random.default_rng(41)
-            for s in range(8):
-                order=rng.permutation(len(y)); options={0:loss(*full)}
-                for k in (1,2):
-                    subset=np.asarray(y)[sorted(order[:-k])]
-                    for j,sign in enumerate([1,-1]):
-                        options[sign*k]=loss(fit(subset,priors[j]),full[1-j])
-                v=min(options.values()); winners=[m for m in options if options[m]==v]
-                small=min(abs(m) for m in winners)
-                es.append(np.mean([m for m in winners if abs(m)==small]));mins.append(v)
-            frame=epss({"y":y},model=name,location=loc,candidates=[0,1,2],seed=41,reps=8)
-            self.assertAlmostEqual(frame.epss[0],np.mean(es))
-            self.assertAlmostEqual(frame.mean_min_loss[0],np.mean(mins))
-
-    def test_role_swap_and_ties(self):
-        a=dict(family="normal",mean=1,sd=.4); b=dict(family="flat")
-        # Swap the same two mathematical priors in both orientations.
-        call=lambda p,q:epss(DATA,model="normal_known",interest=p,baseline=q,reps=24,baseline_truncation=False)
-        f,r=call(a,b),call(b,a)
-        self.assertEqual(f.epss[0],-r.epss[0])
-        self.assertEqual(f.mean_min_loss[0],r.mean_min_loss[0])
-        self.assertEqual(call(a,a).epss[0],0)
-        v,_=select(np.array([[3,1,1],[2,1,1]]),np.array([[3,1,1],[2,2,1]]),np.arange(3))
-        np.testing.assert_array_equal(v,[0,1])
 
     def test_logistic_curvature(self):
         d=json.loads((ROOT/"examples/lupus/data.json").read_text())

@@ -10,7 +10,7 @@ import numpy as np
 
 from priorlens.core import Coordinate, TargetSpec, DefinitionError, NumericalFailure
 from priorlens.models.builtin import BuiltinModel
-from observed_examples import SCHOOLS_Y, SCHOOLS_S
+from tests.observed_examples import SCHOOLS_Y, SCHOOLS_S
 from priorlens.inference.provider import PosteriorProvider
 from priorlens.matching.focal import FocalAnchor, PROTOCOL
 from priorlens.matching.risk_components import RiskSampler, RiskDatasetBank, resolve_reference
@@ -25,7 +25,7 @@ INFO = {"family": "schools", "mu_mean": 5., "mu_sd": 10., "tau_kind": "lognormal
 BASE = {**INFO, "mu_mean": 0., "mu_sd": 25., "tau_log_sd": .7}
 REFERENCE = {"backend": "optimized", "posterior_reuse": "none", "school_grid_size": 101}
 FAST = {**REFERENCE, "school_engine": "batched", "school_batch_size": 4, "school_cache_by_data": True, "school_cache_size": 32}
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def focal(j=1):

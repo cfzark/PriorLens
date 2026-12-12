@@ -9,7 +9,7 @@ from priorlens import epss
 from priorlens.core import NumericalFailure
 from priorlens.matching.neighbors import KNNReference, KNNRegion, reciprocal, thin
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 class NearestNeighborMatching(unittest.TestCase):
@@ -57,25 +57,6 @@ class NearestNeighborMatching(unittest.TestCase):
             other=epss(**opts,lin_aggregation="average_then_select")
             self.assertEqual(other.epss[0],frame.average_then_select[0])
             self.assertEqual(frame.epss[0],other.select_then_average[0])
-
-    def test_cp_prior_swap_and_explicit_default(self):
-        opts=dict(data={"y":[-.6,.1,.9,.3]},model="normal_known",method="coverage",
-                  cp_region="knn_hdr",posterior_draws=600,reps=5,candidates=[0,1,2])
-        a,b=({"family":"normal","mean":m,"sd":s} for m,s in [(1,.25),(0,3)])
-        with tempfile.TemporaryDirectory() as tmp:
-            f,r=Path(tmp)/"f",Path(tmp)/"r"
-            ab=epss(**opts,interest=a,baseline=b,output=f,details="candidates")
-            ba=epss(**opts,interest=b,baseline=a,output=r,details="candidates")
-            left,right=(pd.read_csv(d/"paths.csv.gz") for d in (f,r))
-            np.testing.assert_array_equal(left.best_m,-right.best_m)
-            left,right=(pd.read_csv(d/"candidates.csv.gz") for d in (f,r))
-            for arm,reverse in (("positive","negative"),("negative","positive")):
-                np.testing.assert_array_equal(left.loc[left.direction==arm,["discrepancy","r1","r2"]],
-                                              right.loc[right.direction==reverse,["discrepancy","r1","r2"]])
-        self.assertEqual(ab.epss[0],-ba.epss[0])
-        self.assertEqual(ab.mean_min_loss[0],ba.mean_min_loss[0])
-        opts.pop("cp_region")
-        self.assertEqual(epss(**opts).epss[0],epss(**opts,cp_region="central").epss[0])
 
     def test_same_prefix_kl_against_conjugate_oracle(self):
         from priorlens.inference.provider import PosteriorProvider

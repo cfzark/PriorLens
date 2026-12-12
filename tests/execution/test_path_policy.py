@@ -13,7 +13,7 @@ from priorlens.core import UndefinedMoment
 from priorlens.inference.provider import load_adapter
 from priorlens.matching.risk_components import RiskSampler
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 class PolicyTests(unittest.TestCase):

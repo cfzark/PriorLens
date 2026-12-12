@@ -14,7 +14,7 @@ from priorlens.inference.provider import PosteriorProvider
 from priorlens.models.builtin import BuiltinModel
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def scientific(frame):

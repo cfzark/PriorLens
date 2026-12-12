@@ -11,7 +11,7 @@ import numpy as np
 from priorlens import epss
 from priorlens.core import UncertifiedMoment
 
-ROOT=Path(__file__).resolve().parents[1]
+ROOT=Path(__file__).resolve().parents[2]
 CONFIG=ROOT/"examples/easy/regression/stan.yaml"
 
 

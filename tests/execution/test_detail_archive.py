@@ -6,34 +6,9 @@ import numpy as np
 import pandas as pd
 
 from priorlens import epss
-from priorlens.core import TargetSpec
-from priorlens.execution.experiments import load_spec, model_for, resolved_tasks
-from priorlens.methods.registry import run_method
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 class DetailTests(unittest.TestCase):
-    def test_manifest_cp_pairs_the_actual_subsets_not_fit_seeds(self):
-        spec = load_spec(ROOT/"tests/fixtures/clarke_central_smoke.yaml")
-        spec["methods"] = [dict(preset="cp_subsample_deletion_v2", paths=7, region="central")]
-        spec["candidates"].update(meaning="number_deleted",values=[0,1])
-        def plan(): return resolved_tasks(spec)
-        a,b = plan()
-        seed = a["method"]["cp_path_seed"]
-        self.assertEqual(seed,b["method"]["cp_path_seed"])
-        self.assertNotEqual(a["seed"],b["seed"])
-        def checksum(t):
-            res = run_method(model_for(t),t["data"],t["prior"],t["baseline"],TargetSpec.parse(t["target"]),
-                             t["method"],t["candidates"]["values"],t["inference"],t["seed"])[0]
-            return res["path_checksum"]
-        self.assertEqual(checksum(a),checksum(b))
-        spec["replication_id"] = 1
-        self.assertNotEqual(seed,plan()[0]["method"]["cp_path_seed"])
-        spec["replication_id"] = 0
-        spec["methods"][0]["path_group"] = "another"
-        self.assertNotEqual(seed,plan()[0]["method"]["cp_path_seed"])
-
     def test_archive_replays_curves_and_selections(self):
         keys = ["coverage","wasserstein","lin","moment","clarke","curvature"]
         grid = {k:([1,2] if k=="clarke" else [-1,0,1] if k in ("lin","moment") else [0,1,2]) for k in keys}

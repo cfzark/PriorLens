@@ -75,5 +75,16 @@ class PublicReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(TypeError, "paper_rep"):
             epss({"y":[0., 1.]}, model="normal_known", paper_rep=0)
 
+    def test_no_legacy_imports(self):
+        import ast
+        files=list((ROOT/"priorlens").rglob("*.py"))
+        self.assertTrue(files)
+        for path in files:
+            tree=ast.parse(path.read_text())
+            for node in ast.walk(tree):
+                if isinstance(node,ast.ImportFrom): self.assertNotIn((node.module or "").split(".")[0],("prioreffect","prioreffect_v2"))
+                if isinstance(node,ast.Import):
+                    for alias in node.names: self.assertNotIn(alias.name.split(".")[0],("prioreffect","prioreffect_v2"))
+
 
 if __name__=='__main__':unittest.main()

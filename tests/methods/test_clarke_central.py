@@ -14,7 +14,7 @@ from priorlens.models.builtin import BuiltinModel
 from priorlens.methods.registry import resolve_method, run_method
 from priorlens.execution.experiments import load_spec, resolved_tasks, prepare, run_task, merge
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def scalar_measure(rv, size=512):

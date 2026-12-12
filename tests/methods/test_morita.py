@@ -9,14 +9,14 @@ import numpy as np
 
 from priorlens.core import Coordinate, TargetSpec, DefinitionError, NumericalFailure
 from priorlens.models.builtin import BuiltinModel
-from observed_examples import SCHOOLS_Y, SCHOOLS_S
+from tests.observed_examples import SCHOOLS_Y, SCHOOLS_S
 from priorlens.inference.provider import PosteriorProvider
-from priorlens.methods.registry import resolve_method, run_method
+from priorlens.methods.registry import morita, resolve_method, run_method
 from priorlens.execution.experiments import load_spec, resolved_tasks
 from priorlens.methods.morita_presets import (epsilon_prior, run_version, validate_version,
     select_curve, precision_logdet, school_prior_moments, school_grid_moments)
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SCHOOL_PRIOR = {"family": "schools", "mu_mean": 2., "mu_sd": 5.,
                 "tau_kind": "lognormal", "tau_scale": 6., "tau_log_sd": .3}
 
@@ -162,6 +162,15 @@ class MoritaVersions(unittest.TestCase):
         required_K = (gamma2 + sigma2 / within_school_n) / var_mu
         self.assertAlmostEqual(required_K, 105)
         self.assertAlmostEqual(required_K * within_school_n, 2100)
+
+    def test_normal_morita_known_information(self):
+        model = BuiltinModel("normal_known")
+        data = model.validate_data({"y":[-1,0,1]})
+        prior = {"family":"normal","mean":0.,"sd":np.sqrt(.2)}
+        method = {"epsilon_prior":{"family":"normal","mean":0.,"sd":np.sqrt(200)},"prior_predictive_reps":2}
+        result, curves, _ = morita(model,data,prior,{},model.default_targets()[0],method,list(range(8)),PosteriorProvider(model),123)
+        self.assertEqual(result["epss"],5)
+        np.testing.assert_allclose([r["candidate_curvature"] for r in curves],np.arange(8)+.005,atol=2e-6)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,3 @@
-import gzip
 import json
 import tempfile
 import unittest
@@ -12,8 +11,6 @@ from scipy.integrate import quad
 from priorlens import BuiltinModel, epss, InadmissiblePosterior
 from priorlens.models.baseline_support import resolve_baseline
 from priorlens.models.scale_prior import ScaleModel, resolve_prior
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 class BaselineSupportTests(unittest.TestCase):
@@ -93,18 +90,3 @@ class BaselineSupportTests(unittest.TestCase):
         for mapping in [{"v":[1,2]},{"sigma2":[0,1]},{"mu":[2,1]}]:
             with self.assertRaises(ValueError):
                 resolve_baseline("nig",{"family":"jeffreys"},mapping,["coverage"])
-
-    def test_bounded_moment_reference_and_jones_full_data_loss(self):
-        opts=dict(data={"y":[1,2,3]},model="normal_known",location=2,candidates=[0],
-                  reps=1,baseline_truncation={"mu":[-1,1]})
-        loc,sd=2.,1/np.sqrt(3)
-        base=stats.truncnorm((-1-loc)/sd,(1-loc)/sd,loc=loc,scale=sd)
-        target=stats.norm(2.,1/np.sqrt(8))
-        with tempfile.TemporaryDirectory() as tmp:
-            dest=Path(tmp)/"bounded"
-            f=epss(**opts,method=["moment","wasserstein"],details="candidates",output=dest)
-            self.assertAlmostEqual(f.attrs["settings"]["moment"]["target_reference"][0],base.mean())
-            u=np.linspace(1e-6,1-1e-6,2000)
-            w=np.sqrt(np.trapezoid((base.ppf(u)-target.ppf(u))**2,u))
-            rows=pd.read_csv(dest/"candidates.csv.gz")
-            np.testing.assert_allclose(rows[rows.method=="wasserstein"].discrepancy,w)

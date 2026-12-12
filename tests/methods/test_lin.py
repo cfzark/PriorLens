@@ -11,7 +11,7 @@ from priorlens.core import DefinitionError
 from priorlens.execution.experiments import resolved_tasks
 from priorlens.models.builtin import BuiltinModel
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 class LinKLTests(unittest.TestCase):

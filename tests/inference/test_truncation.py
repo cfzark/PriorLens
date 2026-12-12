@@ -13,7 +13,7 @@ from priorlens.matching.coverage_measures import central_cached_mass
 from priorlens.matching.regions import central_region
 from priorlens.models.truncation import bounded_stan_source
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SOURCE = """data { real anchor; } // parameters { real phantom; }
 parameters { real mu; /* real comment; */ real<lower=0> sigma; vector[2] beta; }
 transformed parameters { real shift = mu + 1; }

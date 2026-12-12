@@ -46,9 +46,14 @@ numerical settings. A region defines its own-posterior mass, cross-probability,
 density coordinates and boundary-tie handling. A method defines its data law,
 loss, aggregation order, sign and tie rule.
 
-Run `python -m unittest discover -s tests` from the repository root to test the
-package, including local documentation links, section anchors, parameter
-coverage and example inputs.
+Run `python -m unittest discover -s tests` from the repository root after making
+changes. GitHub Actions runs the same command on pushes and pull requests.
+The suite includes executable docstrings, local documentation links, section
+anchors, parameter coverage and example inputs.
+
+For a quick check of one method, run `python -m unittest tests.methods.test_cp`
+or `python -m unittest tests.methods.test_wasserstein`. Run
+`python -m unittest tests.test_docstrings` to check just the docstring examples.
 
 ## Advanced entry points
 

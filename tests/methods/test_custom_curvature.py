@@ -8,7 +8,7 @@ from priorlens.core import Coordinate, TargetSpec
 from priorlens import epss
 from priorlens.methods.curvature import predictive_curve
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 REG = ROOT/"examples/easy/regression/curvature.yaml"
 
 

@@ -14,7 +14,7 @@ from priorlens.matching.density_hdr import density_hdr_region
 from priorlens.execution.experiments import resolved_tasks
 from priorlens.matching.losses import Coverage, coverage_terms
 from priorlens.models.builtin import BuiltinModel
-from observed_examples import lupus_data
+from tests.observed_examples import lupus_data
 from priorlens.inference.quadrature import WeightedPosterior
 
 def smoke_spec(output):

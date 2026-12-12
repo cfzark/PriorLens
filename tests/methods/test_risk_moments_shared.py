@@ -12,13 +12,13 @@ from scipy.special import digamma, polygamma
 
 from priorlens.core import Coordinate, TargetSpec, UndefinedMoment, UncertifiedMoment, DefinitionError, digest
 from priorlens.models.builtin import BuiltinModel
-from observed_examples import SCHOOLS_Y, SCHOOLS_S
+from tests.observed_examples import SCHOOLS_Y, SCHOOLS_S
 from priorlens.matching.moments import check_target_moments, marginal_summary
 from priorlens.methods.registry import resolve_method, run_method
 from priorlens.matching.risk_components import RiskSampler, RiskDatasetBank
 from priorlens.execution.experiments import load_spec, resolved_tasks, prepare, run_task, NumericalErrorForCLI
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 BASE = {"family": "jeffreys"}
 INFO = {"family": "nig", "mu0": .3, "tau0_sq": .5, "kappa": 4., "eta": 3.}
 

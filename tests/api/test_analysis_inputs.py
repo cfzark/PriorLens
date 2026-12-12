@@ -10,7 +10,7 @@ from priorlens.inference.count_provider import CountProvider
 from priorlens.presets import MODELS
 from priorlens.models.builtin import BuiltinModel
 
-ROOT=Path(__file__).resolve().parents[1]
+ROOT=Path(__file__).resolve().parents[2]
 
 class ProductionInputs(unittest.TestCase):
     def test_budgets_grids_and_config_override(self):
